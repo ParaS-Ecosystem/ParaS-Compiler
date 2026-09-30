@@ -97,4 +97,4 @@ PARAS_KERNEL_HD inline void invoke_range_kernel(const Func& f, const id<D>& idx,
 }
 
 
-#endif 
+#endif
