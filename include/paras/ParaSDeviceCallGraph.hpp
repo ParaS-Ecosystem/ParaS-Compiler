@@ -1,0 +1,39 @@
+/**
+ * Copyright (c) 2026 Centre for Development of Advanced Computing (C-DAC)
+ * SPDX-License-Identifier: Apache-2.0
+ */
+#ifndef __PARAS_DEVICE_CALL_GRAPH_HPP__
+#define __PARAS_DEVICE_CALL_GRAPH_HPP__
+
+#include "clang/AST/ASTContext.h"
+#include "clang/AST/Decl.h"
+#include "clang/Rewrite/Core/Rewriter.h"
+#include "llvm/ADT/DenseSet.h"
+#include "llvm/ADT/SmallVector.h"
+
+class ParaSDeviceCallGraph {
+private:
+  clang::Rewriter &rewriter;
+  llvm::DenseSet<const clang::FunctionDecl *> visited;
+
+  llvm::DenseSet<const clang::FunctionDecl *> annotated;
+
+  llvm::SmallVector<const clang::FunctionDecl *, 64> workList;
+
+  const clang::FunctionDecl *normalize(const clang::FunctionDecl *FD) const;
+  const clang::FunctionDecl *
+  annotationIdentity(const clang::FunctionDecl *FD) const;
+  bool isRewritable(const clang::FunctionDecl *FD,
+                    const clang::SourceManager &SM) const;
+  void annotate(const clang::FunctionDecl *FD, clang::ASTContext &context);
+  void process(const clang::FunctionDecl *FD, clang::ASTContext &context);
+
+public:
+  explicit ParaSDeviceCallGraph(clang::Rewriter &r) : rewriter(r) {}
+
+  void addKernel(const clang::CXXMethodDecl *callOperator);
+  void enqueue(const clang::FunctionDecl *FD);
+  void run(clang::ASTContext &context);
+};
+
+#endif
