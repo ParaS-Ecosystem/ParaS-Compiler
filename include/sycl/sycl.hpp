@@ -28,6 +28,8 @@
 #include "buffer.hpp"
 #include "context.hpp"
 #include "data_types.hpp"
+#include "marray.hpp"
+#include "marray_vec_logical_ops.hpp"
 #include "detail.hpp"
 #include "device.hpp"
 #include "device_selector.hpp"
