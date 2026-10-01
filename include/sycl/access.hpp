@@ -24,7 +24,14 @@
 namespace sycl {
 namespace access {
 
-enum class mode { read, write, read_write, discard_write, discard_read_write };
+enum class mode {
+  read,
+  write,
+  read_write,
+  discard_write,
+  discard_read_write,
+  atomic [[deprecated]]
+};
 
 enum class address_space {
   private_space,

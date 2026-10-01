@@ -21,6 +21,7 @@
 #ifndef __PARAS_MATH_HPP__
 #define __PARAS_MATH_HPP__
 
+#include "functional.hpp"
 #include "kem_gpu/gpu_utilities.hpp"
 #include "utilities/internal_utils.hpp"
 #include <algorithm>
@@ -416,24 +417,6 @@ PARAS_KERNEL_HD inline T lround(T x) {
   }
 }
 
-template <typename T> struct plus {
-  PARAS_KERNEL_HD
-  constexpr T operator()(const T &a, const T &b) const { return a + b; }
-};
-
-template <typename T> struct minimum {
-  PARAS_KERNEL_HD
-  constexpr T operator()(const T &a, const T &b) const {
-    return (a < b) ? a : b;
-  }
-};
-
-template <typename T> struct maximum {
-  PARAS_KERNEL_HD
-  constexpr T operator()(const T &a, const T &b) const {
-    return (a > b) ? a : b;
-  }
-};
 
 } // namespace sycl
 
