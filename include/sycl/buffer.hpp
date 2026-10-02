@@ -68,6 +68,10 @@ public:
   }
 
   T *data() const { return data_; }
+
+  range<Dimensions> get_range() const { return r_; }
+  size_t size() const noexcept { return r_.size(); }
+  size_t byte_size() const noexcept { return r_.size() * sizeof(T); }
 };
 
 } // namespace sycl
