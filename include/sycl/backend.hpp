@@ -23,7 +23,7 @@
 
 namespace sycl {
 
-enum class backend { host, hip, cuda };
+enum class backend { cuda, host, hip };
 
 }
 

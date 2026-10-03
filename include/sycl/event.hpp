@@ -22,6 +22,7 @@
 #define __PARAS_EVENT_HPP__
 
 #include <memory>
+#include "backend.hpp"
 #include <thread>
 #include <vector>
 
@@ -49,6 +50,13 @@ public:
   event &operator=(event &&) = default;
 
   void set_dependencies(const std::vector<event> &deps) { m_deps = deps; }
+
+  friend bool operator==(const event &a, const event &b) {
+    return a.m_impl == b.m_impl;
+  }
+  friend bool operator!=(const event &a, const event &b) { return !(a == b); }
+
+  backend get_backend() const noexcept { return backend::host; }
 
   void wait() const {
     wait_deps();
