@@ -159,6 +159,9 @@ namespace sycl {
 
 
 	inline context exception::get_context() const {
+	  if (!context_)
+	    throw exception(make_error_code(errc::invalid),
+	                    "sycl::exception has no associated context");
 	  return *context_;
 	}
 
