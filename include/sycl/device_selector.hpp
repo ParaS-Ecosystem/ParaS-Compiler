@@ -61,6 +61,28 @@ inline constexpr auto default_selector_v =
                                     : -1;
     }};
 
+inline auto aspect_selector(const std::vector<aspect> &aspectList,
+                            const std::vector<aspect> &denyList = {}) {
+  return [=](const auto &dev) -> int {
+    for (aspect a : aspectList)
+      if (!dev.has(a))
+        return -1;
+    for (aspect a : denyList)
+      if (dev.has(a))
+        return -1;
+    const int score = default_selector_v(dev);
+    return score < 0 ? 0 : score;
+  };
+}
+template <typename... AspectListTN,
+          typename = std::enable_if_t<(std::is_same_v<AspectListTN, aspect> && ...)>>
+auto aspect_selector(AspectListTN... aspectList) {
+  return aspect_selector(std::vector<aspect>{aspectList...});
+}
+template <aspect... AspectList> auto aspect_selector() {
+  return aspect_selector(std::vector<aspect>{AspectList...});
+}
+
 } // namespace sycl
 
 #endif
