@@ -76,6 +76,9 @@ void VarDeclReplacer::run(
     if (hasAutoTypeSpelling(VD))
       return;
 
+    if (!VD->getInit() || VD->isInvalidDecl())
+      return;
+
     int flag = 0;
     const clang::Expr *StrippedExpr = VD->getInit()->IgnoreParenImpCasts();
 
@@ -165,7 +168,8 @@ void VarDeclReplacer::run(
       if (const clang::DeclRefExpr *RefVar =
               llvm::dyn_cast<clang::DeclRefExpr>(VD->getInit())) {
         if (const clang::VarDecl *RefVD =
-                llvm::dyn_cast<clang::VarDecl>(RefVar->getDecl())) {
+                llvm::dyn_cast<clang::VarDecl>(RefVar->getDecl());
+            RefVD && RefVD->getInit()) {
           const clang::Expr *StrippedExpr =
               RefVD->getInit()->IgnoreParenImpCasts();
 
@@ -259,7 +263,7 @@ void VarDeclReplacer::run(
 
     if (!FD->getType()->isReferenceType()) {
 
-      if (FD->hasInClassInitializer()) {
+      if (FD->hasInClassInitializer() && FD->getInClassInitializer()) {
 
         const clang::Expr *StrippedExpr =
             FD->getInClassInitializer()->IgnoreParenImpCasts();
