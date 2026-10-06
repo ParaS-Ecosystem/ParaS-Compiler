@@ -1,3 +1,4 @@
+#include <cstdlib>
 /**
  * Copyright (c) 2026 Centre for Development of Advanced Computing (C-DAC)
  *
@@ -150,3 +151,16 @@ std::vector<device> device::get_devices(info::device_type type) {
 }
 
 } // namespace sycl
+
+
+namespace {
+struct ParasXnackDefault {
+  ParasXnackDefault() {
+    const char *off = std::getenv("PARAS_NO_XNACK");
+    if (off != nullptr && off[0] == '1')
+      return;
+    setenv("HSA_XNACK", "1",  0);
+  }
+};
+__attribute__((init_priority(101))) ParasXnackDefault paras_xnack_default;
+}
