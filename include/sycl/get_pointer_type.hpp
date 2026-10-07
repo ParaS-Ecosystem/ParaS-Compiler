@@ -24,15 +24,5 @@
 #include "context.hpp"
 #include "usm_alloc.hpp"
 
-namespace sycl {
-namespace usm {
-
-inline alloc get_pointer_type(const void *ptr,
-                              const sycl::context &syclContext) {
-  return ptr ? alloc::unknown : alloc::unknown;
-}
-
-} // namespace usm
-} // namespace sycl
 
 #endif
