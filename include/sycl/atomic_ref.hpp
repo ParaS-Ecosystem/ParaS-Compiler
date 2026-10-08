@@ -106,6 +106,8 @@ template <typename T, memory_order DefaultOrder = memory_order::relaxed,
 class atomic_ref {
 public:
   using value_type = T;
+  using difference_type =
+      std::conditional_t<std::is_pointer_v<T>, std::ptrdiff_t, T>;
   static constexpr size_t required_alignment = alignof(T);
 
 #if PARAS_GPU_BACKEND
@@ -133,8 +135,8 @@ private:
 
 #if PARAS_GPU_BACKEND
 //CAS-loop for atomic-op
-  template <typename BinOp>
-  PARAS_KERNEL_HD T cas_loop_word(T v, BinOp op) const noexcept {
+  template <typename V, typename BinOp>
+  PARAS_KERNEL_HD T cas_loop_word(V v, BinOp op) const noexcept {
     using U = typename paras_cas_uint<sizeof(T)>::type;
     U *uptr = reinterpret_cast<U *>(ptr);
     U old_bits = *uptr;
@@ -149,8 +151,8 @@ private:
     return reinterpret_bits<T>(old_bits);
   }
 
-  template <typename BinOp>
-  PARAS_KERNEL_HD T cas_loop_masked16(T v, BinOp op) const noexcept {
+  template <typename V, typename BinOp>
+  PARAS_KERNEL_HD T cas_loop_masked16(V v, BinOp op) const noexcept {
     uintptr_t addr = reinterpret_cast<uintptr_t>(ptr);
     uintptr_t aligned_addr = addr & ~uintptr_t(3);
     unsigned int byte_offset = static_cast<unsigned int>(addr - aligned_addr);
@@ -175,8 +177,8 @@ private:
     return reinterpret_bits<T>(old_half);
   }
 
-  template <typename BinOp>
-  PARAS_KERNEL_HD T cas_loop(T v, BinOp op) const noexcept {
+  template <typename V, typename BinOp>
+  PARAS_KERNEL_HD T cas_loop(V v, BinOp op) const noexcept {
     if constexpr (sizeof(T) == 2) {
       return cas_loop_masked16(v, op);
     } else {
@@ -258,6 +260,12 @@ private:
 public:
   PARAS_KERNEL_HD
   explicit atomic_ref(T &ref) : ptr(&ref) {}
+  PARAS_KERNEL_HD atomic_ref(const atomic_ref &) noexcept = default;
+  atomic_ref &operator=(const atomic_ref &) = delete;
+
+  PARAS_KERNEL_HD bool is_lock_free() const noexcept {
+    return is_always_lock_free;
+  }
 
   PARAS_KERNEL_HD
   void store(T v, memory_order o = default_write_order,
@@ -281,6 +289,23 @@ public:
 
   PARAS_KERNEL_HD
   operator T() const noexcept { return load(); }
+
+  PARAS_KERNEL_HD
+  T operator=(T desired) const noexcept {
+    store(desired);
+    return desired;
+  }
+
+  PARAS_KERNEL_HD
+  T exchange(T v, memory_order o = default_read_modify_write_order,
+             memory_scope = default_scope) const noexcept {
+#if PARAS_GPU_BACKEND
+    (void)o;
+    return cas_loop(v, [] PARAS_KERNEL_HD(T, T b) { return b; });
+#else
+    return atomic_ptr()->exchange(v, to_std(o));
+#endif
+  }
 
   //two overloads for each compare weak & strong
   PARAS_KERNEL_HD
@@ -339,10 +364,11 @@ return compare_exchange_weak(expected, desired, order, failure, scope);
   }
 
   PARAS_KERNEL_HD
-  T fetch_add(T v, memory_order o = default_read_modify_write_order,
+  T fetch_add(difference_type v,
+              memory_order o = default_read_modify_write_order,
               memory_scope = default_scope) const noexcept {
 #if PARAS_GPU_BACKEND
-    return cas_loop(v, [] PARAS_KERNEL_HD(T a, T b) {
+    return cas_loop(v, [] PARAS_KERNEL_HD(T a, difference_type b) {
       return static_cast<T>(a + b);
     });
 #else
@@ -359,10 +385,11 @@ return compare_exchange_weak(expected, desired, order, failure, scope);
   }
 
   PARAS_KERNEL_HD
-  T fetch_sub(T v, memory_order o = default_read_modify_write_order,
+  T fetch_sub(difference_type v,
+              memory_order o = default_read_modify_write_order,
               memory_scope = default_scope) const noexcept {
 #if PARAS_GPU_BACKEND
-    return cas_loop(v, [] PARAS_KERNEL_HD(T a, T b) {
+    return cas_loop(v, [] PARAS_KERNEL_HD(T a, difference_type b) {
       return static_cast<T>(a - b);
     });
 #else
@@ -446,8 +473,32 @@ return compare_exchange_weak(expected, desired, order, failure, scope);
 #endif
   }
 
-  PARAS_KERNEL_HD T operator+=(T v) const noexcept { return fetch_add(v) + v; }
-  PARAS_KERNEL_HD T operator-=(T v) const noexcept { return fetch_sub(v) - v; }
+  PARAS_KERNEL_HD T operator+=(difference_type v) const noexcept {
+    return static_cast<T>(fetch_add(v) + v);
+  }
+  PARAS_KERNEL_HD T operator-=(difference_type v) const noexcept {
+    return static_cast<T>(fetch_sub(v) - v);
+  }
+  template <typename U = T,
+            std::enable_if_t<!std::is_floating_point_v<U>, int> = 0>
+  PARAS_KERNEL_HD T operator++(int) const noexcept {
+    return fetch_add(difference_type(1));
+  }
+  template <typename U = T,
+            std::enable_if_t<!std::is_floating_point_v<U>, int> = 0>
+  PARAS_KERNEL_HD T operator++() const noexcept {
+    return static_cast<T>(fetch_add(difference_type(1)) + difference_type(1));
+  }
+  template <typename U = T,
+            std::enable_if_t<!std::is_floating_point_v<U>, int> = 0>
+  PARAS_KERNEL_HD T operator--(int) const noexcept {
+    return fetch_sub(difference_type(1));
+  }
+  template <typename U = T,
+            std::enable_if_t<!std::is_floating_point_v<U>, int> = 0>
+  PARAS_KERNEL_HD T operator--() const noexcept {
+    return static_cast<T>(fetch_sub(difference_type(1)) - difference_type(1));
+  }
   PARAS_KERNEL_HD T operator|=(T v) const noexcept { return fetch_or(v) | v; }
   PARAS_KERNEL_HD T operator^=(T v) const noexcept { return fetch_xor(v) ^ v; }
   PARAS_KERNEL_HD T operator&=(T v) const noexcept { return fetch_and(v) & v; }
