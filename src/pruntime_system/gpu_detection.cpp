@@ -262,6 +262,48 @@ std::vector<sycl::device> detect_nvidia_gpus() {
   return out;
 }
 
+static inline std::string rocm_smi_cmd(const char *args) {
+  return std::string("\"$(command -v rocm-smi || "
+                     "echo \"${ROCM_PATH:-/opt/rocm}/bin/rocm-smi\")\" ") +
+         args + " 2>/dev/null";
+}
+
+static inline std::vector<std::size_t>
+visible_indices_from_env(const char *var, std::size_t count) {
+  std::vector<std::size_t> all;
+  for (std::size_t i = 0; i < count; ++i)
+    all.push_back(i);
+
+  const char *env = std::getenv(var);
+  if (env == nullptr)
+    return all;
+  std::string list(env);
+  trim_inplace(list);
+  if (list.empty() || list == "-1")
+    return {};
+
+  std::vector<std::size_t> out;
+  std::size_t start = 0;
+  while (true) {
+    const std::size_t end = list.find(',', start);
+    std::string tok = list.substr(
+        start, end == std::string::npos ? std::string::npos : end - start);
+    trim_inplace(tok);
+    char *parse_end = nullptr;
+    const long v = std::strtol(tok.c_str(), &parse_end, 10);
+    if (tok.empty() || *parse_end != '\0' || v < 0 ||
+        static_cast<std::size_t>(v) >= count)
+      return all;
+    if (std::find(out.begin(), out.end(), static_cast<std::size_t>(v)) ==
+        out.end())
+      out.push_back(static_cast<std::size_t>(v));
+    if (end == std::string::npos)
+      break;
+    start = end + 1;
+  }
+  return out;
+}
+
 struct amd_gpu_info {
   int idx = -1;
   std::string name;
@@ -283,7 +325,7 @@ static inline std::vector<amd_gpu_info> parse_rocm_smi_product_and_vram() {
 
   {
     std::vector<std::string> lines;
-    run_cmd_lines_cached("rocm-smi --showproductname 2>/dev/null", lines);
+    run_cmd_lines_cached(rocm_smi_cmd("--showproductname").c_str(), lines);
 
     for (auto &ln : lines) {
       auto p = ln.find("GPU[");
@@ -312,7 +354,7 @@ static inline std::vector<amd_gpu_info> parse_rocm_smi_product_and_vram() {
 
   {
     std::vector<std::string> lines;
-    run_cmd_lines_cached("rocm-smi --showmeminfo vram 2>/dev/null", lines);
+    run_cmd_lines_cached(rocm_smi_cmd("--showmeminfo vram").c_str(), lines);
 
     for (auto &ln : lines) {
       auto p = ln.find("GPU[");
@@ -347,7 +389,7 @@ static inline std::vector<amd_gpu_info> parse_rocm_smi_product_and_vram() {
 
 static inline std::string rocm_driver_version_clean() {
   std::vector<std::string> lines;
-  if (!run_cmd_lines_cached("rocm-smi --showdriverversion 2>/dev/null", lines))
+  if (!run_cmd_lines_cached(rocm_smi_cmd("--showdriverversion").c_str(), lines))
     return {};
   for (auto &ln : lines) {
     auto p = ln.find("Driver version:");
@@ -363,7 +405,7 @@ static inline std::string rocm_driver_version_clean() {
 static inline std::string rocm_release_version() {
 
   auto v = run_cmd_first_line_cached(
-      "cat /opt/rocm-6.2.2/.info/version 2>/dev/null");
+      "cat \"${ROCM_PATH:-/opt/rocm}/.info/version\" 2>/dev/null");
   trim_inplace(v);
   return v;
 }
@@ -412,8 +454,22 @@ std::vector<sycl::device> detect_amd_gpus() {
   const std::string drv = rocm_driver_version_clean();
   const std::string rel = rocm_release_version();
 
-  for (const auto &g : gpus) {
-    std::string name = g.name.empty() ? "AMD GPU" : g.name;
+  std::vector<amd_gpu_info> visible;
+  {
+    std::vector<amd_gpu_info> rocr;
+    for (std::size_t i :
+         visible_indices_from_env("ROCR_VISIBLE_DEVICES", gpus.size()))
+      rocr.push_back(gpus[i]);
+    for (std::size_t i :
+         visible_indices_from_env("HIP_VISIBLE_DEVICES", rocr.size()))
+      visible.push_back(rocr[i]);
+  }
+
+  for (std::size_t logical_id = 0; logical_id < visible.size(); ++logical_id) {
+    const auto &g = visible[logical_id];
+    std::string name = g.name;
+    if (name.empty() || name == "N/A")
+      name = g.gfx.empty() ? "AMD GPU" : "AMD GPU (" + g.gfx + ")";
 
     std::string version = "ROCm";
     if (!rel.empty())
@@ -434,7 +490,8 @@ std::vector<sycl::device> detect_amd_gpus() {
     out.emplace_back(::paras_extension::device_ctor_tag{}, name, "AMD",
                      drv.empty() ? "unknown" : drv, version, cus, 1024,
                      mem_bytes, sycl::info::local_mem_type::local, false, true,
-                     false, g.idx, haveFp16, haveFp64, false);
+                     false, static_cast<int>(logical_id), haveFp16, haveFp64,
+                     false);
   }
 #endif
 
