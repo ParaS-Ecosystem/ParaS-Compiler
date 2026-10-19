@@ -38,6 +38,7 @@ private:
   std::vector<std::string> backend_target;
   llvm::DenseSet<const clang::CXXMethodDecl *> processedKernels;
   llvm::DenseSet<const clang::CXXRecordDecl *> processedFunctors;
+  llvm::DenseSet<const clang::FunctionDecl *> processedDeviceFunctions;
 
 public:
   ParaSLambdaHandler(clang::Rewriter &r, std::vector<std::string> backend)
