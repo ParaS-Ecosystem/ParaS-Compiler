@@ -144,6 +144,7 @@ public:
   void parallel_for(const nd_range<dim> &r, First &&first, Rest &&...rest);
   device paras_reduction_device() const;
   void paras_reduction_wait();
+  template <typename Func> void paras_internal_range(std::size_t n, Func f);
 
   template <typename KernelName = void, typename Func>
   void single_task(Func f) {
