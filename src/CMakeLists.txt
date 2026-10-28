@@ -54,3 +54,8 @@ target_include_directories(DeviceDiscoveryModule PUBLIC
 install (TARGETS DeviceDiscoveryModule EXPORT install_exports LIBRARY DESTINATION ${CMAKE_INSTALL_PREFIX}/lib/)
 
 message(STATUS "Configured pruntime systems !")
+
+
+
+install(PROGRAMS ${CMAKE_CURRENT_SOURCE_DIR}/driver/libexec/clang-nvlink-wrapper
+        DESTINATION ${CMAKE_INSTALL_PREFIX}/libexec/paras/)
