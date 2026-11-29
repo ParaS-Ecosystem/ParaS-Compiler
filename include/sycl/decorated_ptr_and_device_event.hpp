@@ -40,8 +40,8 @@ using decorated_generic_ptr =
 
 class device_event {
 public:
-    constexpr device_event() noexcept = default;
-    PARAS_KERNEL_HD void wait() const {}
+  constexpr device_event() noexcept = default;
+  PARAS_KERNEL_HD void wait() const {}
 };
 
 } // namespace sycl

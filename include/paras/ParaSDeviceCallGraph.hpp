@@ -30,29 +30,32 @@
 
 class ParaSDeviceCallGraph {
 private:
-    clang::Rewriter& rewriter;
-    clang::Rewriter& headerRewriter;
+  clang::Rewriter &rewriter;
+  clang::Rewriter &headerRewriter;
 
-    clang::Rewriter& rewriterFor(clang::SourceLocation loc, const clang::SourceManager& SM) {
-        return SM.isInMainFile(loc) ? rewriter : headerRewriter;
-    }
-    llvm::DenseSet<const clang::FunctionDecl*> visited;
-    llvm::DenseSet<const clang::FunctionDecl*> annotated;
-    llvm::SmallVector<const clang::FunctionDecl*, 64> workList;
+  clang::Rewriter &rewriterFor(clang::SourceLocation loc,
+                               const clang::SourceManager &SM) {
+    return SM.isInMainFile(loc) ? rewriter : headerRewriter;
+  }
+  llvm::DenseSet<const clang::FunctionDecl *> visited;
+  llvm::DenseSet<const clang::FunctionDecl *> annotated;
+  llvm::SmallVector<const clang::FunctionDecl *, 64> workList;
 
-    const clang::FunctionDecl* normalize(const clang::FunctionDecl* FD) const;
-    const clang::FunctionDecl* annotationIdentity(const clang::FunctionDecl* FD) const;
-    bool isRewritable(const clang::FunctionDecl* FD, const clang::SourceManager& SM) const;
-    void annotate(const clang::FunctionDecl* FD, clang::ASTContext& context);
-    void process(const clang::FunctionDecl* FD, clang::ASTContext& context);
+  const clang::FunctionDecl *normalize(const clang::FunctionDecl *FD) const;
+  const clang::FunctionDecl *
+  annotationIdentity(const clang::FunctionDecl *FD) const;
+  bool isRewritable(const clang::FunctionDecl *FD,
+                    const clang::SourceManager &SM) const;
+  void annotate(const clang::FunctionDecl *FD, clang::ASTContext &context);
+  void process(const clang::FunctionDecl *FD, clang::ASTContext &context);
 
 public:
-    ParaSDeviceCallGraph(clang::Rewriter& mainRw, clang::Rewriter& headerRw)
-        : rewriter(mainRw), headerRewriter(headerRw) {}
+  ParaSDeviceCallGraph(clang::Rewriter &mainRw, clang::Rewriter &headerRw)
+      : rewriter(mainRw), headerRewriter(headerRw) {}
 
-    void addKernel(const clang::CXXMethodDecl* callOperator);
-    void enqueue(const clang::FunctionDecl* FD);
-    void run(clang::ASTContext& context);
+  void addKernel(const clang::CXXMethodDecl *callOperator);
+  void enqueue(const clang::FunctionDecl *FD);
+  void run(clang::ASTContext &context);
 };
 
 #endif

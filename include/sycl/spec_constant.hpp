@@ -27,53 +27,53 @@
 
 namespace sycl {
 
-template <typename T, typename IDType = T>
-class specialization_id {
+template <typename T, typename IDType = T> class specialization_id {
 public:
-    using value_type = T;
+  using value_type = T;
 
-    template <typename... Args>
-    explicit constexpr specialization_id(Args&&... args) : value_(std::forward<Args>(args)...) {}
+  template <typename... Args>
+  explicit constexpr specialization_id(Args &&...args)
+      : value_(std::forward<Args>(args)...) {}
 
-    specialization_id(const specialization_id&) = delete;
-    specialization_id& operator=(const specialization_id&) = delete;
+  specialization_id(const specialization_id &) = delete;
+  specialization_id &operator=(const specialization_id &) = delete;
 
-    T value_;
+  T value_;
 };
 
 namespace paras_spec_detail {
-template <auto& SpecName>
-using value_t = typename std::remove_reference_t<decltype(SpecName)>::value_type;
+template <auto &SpecName>
+using value_t =
+    typename std::remove_reference_t<decltype(SpecName)>::value_type;
 
-template <auto& SpecName>
-inline value_t<SpecName> host_value = SpecName.value_;
+template <auto &SpecName> inline value_t<SpecName> host_value = SpecName.value_;
 
 #if defined(__CUDACC__) || defined(__HIP__) || defined(__HIPCC__)
-template <auto& SpecName>
+template <auto &SpecName>
 __device__ value_t<SpecName> device_value = SpecName.value_;
 #endif
 
-template <auto& SpecName>
-void set(const value_t<SpecName>& v) {
-    host_value<SpecName> = v;
+template <auto &SpecName> void set(const value_t<SpecName> &v) {
+  host_value<SpecName> = v;
 #if PARAS_CUDA_BACKEND
-    (void)cudaMemcpyToSymbol(device_value<SpecName>, &v, sizeof(v));
+  (void)cudaMemcpyToSymbol(device_value<SpecName>, &v, sizeof(v));
 #elif PARAS_HIP_BACKEND
-    (void)hipMemcpyToSymbol(HIP_SYMBOL(device_value<SpecName>), &v, sizeof(v));
+  (void)hipMemcpyToSymbol(HIP_SYMBOL(device_value<SpecName>), &v, sizeof(v));
 #endif
 }
 } // namespace paras_spec_detail
 
 class kernel_handler {
 public:
-    template <auto& SpecName>
-    PARAS_KERNEL_HD paras_spec_detail::value_t<SpecName> get_specialization_constant() const {
+  template <auto &SpecName>
+  PARAS_KERNEL_HD paras_spec_detail::value_t<SpecName>
+  get_specialization_constant() const {
 #if defined(__CUDA_ARCH__) || defined(__HIP_DEVICE_COMPILE__)
-        return paras_spec_detail::device_value<SpecName>;
+    return paras_spec_detail::device_value<SpecName>;
 #else
-        return paras_spec_detail::host_value<SpecName>;
+    return paras_spec_detail::host_value<SpecName>;
 #endif
-    }
+  }
 };
 
 } // namespace sycl

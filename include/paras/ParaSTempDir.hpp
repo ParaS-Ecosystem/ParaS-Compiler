@@ -29,26 +29,27 @@
 #include "llvm/Support/FileSystem.h"
 #include "llvm/Support/raw_ostream.h"
 
-inline const std::string& parasTempDir() {
-    static const std::string dir = [] {
-        const char* base = std::getenv("TMPDIR");
-        std::string d =
-            std::string(base && *base ? base : "/tmp") + "/paras-" + std::to_string(::getuid());
-        namespace fs = llvm::sys::fs;
-        if (std::error_code EC = fs::create_directories(d, true, fs::perms::owner_all)) {
-            llvm::errs() << "parascc: cannot create temp directory " << d << ": " << EC.message()
-                         << "\n";
-            std::exit(EXIT_FAILURE);
-        }
-        fs::file_status st;
-        if (fs::status(d, st) || st.getUser() != ::getuid()) {
-            llvm::errs() << "parascc: temp directory " << d
-                         << " is not owned by the current user\n";
-            std::exit(EXIT_FAILURE);
-        }
-        return d;
-    }();
-    return dir;
+inline const std::string &parasTempDir() {
+  static const std::string dir = [] {
+    const char *base = std::getenv("TMPDIR");
+    std::string d = std::string(base && *base ? base : "/tmp") + "/paras-" +
+                    std::to_string(::getuid());
+    namespace fs = llvm::sys::fs;
+    if (std::error_code EC =
+            fs::create_directories(d, true, fs::perms::owner_all)) {
+      llvm::errs() << "parascc: cannot create temp directory " << d << ": "
+                   << EC.message() << "\n";
+      std::exit(EXIT_FAILURE);
+    }
+    fs::file_status st;
+    if (fs::status(d, st) || st.getUser() != ::getuid()) {
+      llvm::errs() << "parascc: temp directory " << d
+                   << " is not owned by the current user\n";
+      std::exit(EXIT_FAILURE);
+    }
+    return d;
+  }();
+  return dir;
 }
 
 #endif

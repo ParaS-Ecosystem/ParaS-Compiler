@@ -41,21 +41,21 @@
 
 class ParaSConsumer : public clang::ASTConsumer {
 private:
-    clang::ast_matchers::MatchFinder matchers;
-    SubmitFunctionCallback s_callback;
-    ParallelForFunctionCallback pf_callback;
-    QueueHandler qh_callback;
-    FunctionParameterHandler fph_callback;
-    VarDeclReplacer vdr_callback;
-    ParaSLambdaHandler lambda_callback;
-    clang::Rewriter& rewriter_;
-    std::vector<std::string> backend_target_;
+  clang::ast_matchers::MatchFinder matchers;
+  SubmitFunctionCallback s_callback;
+  ParallelForFunctionCallback pf_callback;
+  QueueHandler qh_callback;
+  FunctionParameterHandler fph_callback;
+  VarDeclReplacer vdr_callback;
+  ParaSLambdaHandler lambda_callback;
+  clang::Rewriter &rewriter_;
+  std::vector<std::string> backend_target_;
 
 public:
-    ParaSConsumer(clang::Rewriter& r, clang::Rewriter& headerRewriter,
-                  std::vector<std::string> backend_target);
+  ParaSConsumer(clang::Rewriter &r, clang::Rewriter &headerRewriter,
+                std::vector<std::string> backend_target);
 
-    void HandleTranslationUnit(clang::ASTContext& context) override;
+  void HandleTranslationUnit(clang::ASTContext &context) override;
 };
 
 #endif

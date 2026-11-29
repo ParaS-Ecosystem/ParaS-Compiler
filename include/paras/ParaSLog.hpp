@@ -27,15 +27,15 @@
 #include "llvm/Support/raw_ostream.h"
 
 inline bool parasVerbose() {
-    static const bool verbose = [] {
-        const char* v = std::getenv("PARAS_VERBOSE");
-        return v && *v && std::strcmp(v, "0") != 0;
-    }();
-    return verbose;
+  static const bool verbose = [] {
+    const char *v = std::getenv("PARAS_VERBOSE");
+    return v && *v && std::strcmp(v, "0") != 0;
+  }();
+  return verbose;
 }
 
-inline llvm::raw_ostream& parasLog() {
-    return parasVerbose() ? llvm::errs() : llvm::nulls();
+inline llvm::raw_ostream &parasLog() {
+  return parasVerbose() ? llvm::errs() : llvm::nulls();
 }
 
 #endif

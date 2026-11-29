@@ -24,6 +24,6 @@
 #include <clang/AST/ASTContext.h>
 #include <clang/Rewrite/Core/Rewriter.h>
 
-void markKernelReachableFunctions(clang::ASTContext& ctx, clang::Rewriter& rw);
+void markKernelReachableFunctions(clang::ASTContext &ctx, clang::Rewriter &rw);
 
 #endif

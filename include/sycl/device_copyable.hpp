@@ -26,18 +26,18 @@
 namespace sycl {
 
 template <typename T>
-struct is_device_copyable : std::bool_constant<std::is_trivially_copyable_v<T>> {};
+struct is_device_copyable
+    : std::bool_constant<std::is_trivially_copyable_v<T>> {};
 
 template <typename T>
 inline constexpr bool is_device_copyable_v = is_device_copyable<T>::value;
 
 } // namespace sycl
 
-#define SYCL_ADD_DEVICE_COPYABLE(T)                                                                \
-    namespace sycl {                                                                               \
-    template <>                                                                                    \
-    struct is_device_copyable<T> : std::true_type {};                                              \
-    }
+#define SYCL_ADD_DEVICE_COPYABLE(T)                                            \
+  namespace sycl {                                                             \
+  template <> struct is_device_copyable<T> : std::true_type {};                \
+  }
 
 #ifndef SYCL_EXTERNAL
 #define SYCL_EXTERNAL

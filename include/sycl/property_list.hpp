@@ -48,48 +48,48 @@ struct initialize_to_identity {};
 inline constexpr property::no_init no_init{};
 
 namespace detail {
-template <typename T>
-struct is_property : std::false_type {};
-template <>
-struct is_property<property::queue::in_order> : std::true_type {};
+template <typename T> struct is_property : std::false_type {};
+template <> struct is_property<property::queue::in_order> : std::true_type {};
 template <>
 struct is_property<property::queue::enable_profiling> : std::true_type {};
+template <> struct is_property<property::no_init> : std::true_type {};
 template <>
-struct is_property<property::no_init> : std::true_type {};
-template <>
-struct is_property<property::reduction::initialize_to_identity> : std::true_type {};
+struct is_property<property::reduction::initialize_to_identity>
+    : std::true_type {};
 } // namespace detail
 
 class property_list {
 
 private:
-    bool in_order_ = false;
-    bool profiling_ = false;
-    bool no_init_ = false;
-    bool initialize_to_identity_ = false;
+  bool in_order_ = false;
+  bool profiling_ = false;
+  bool no_init_ = false;
+  bool initialize_to_identity_ = false;
 
-    void store(property::queue::in_order) { in_order_ = true; }
+  void store(property::queue::in_order) { in_order_ = true; }
 
-    void store(property::queue::enable_profiling) { profiling_ = true; }
+  void store(property::queue::enable_profiling) { profiling_ = true; }
 
-    void store(property::no_init) { no_init_ = true; }
+  void store(property::no_init) { no_init_ = true; }
 
-    void store(property::reduction::initialize_to_identity) { initialize_to_identity_ = true; }
+  void store(property::reduction::initialize_to_identity) {
+    initialize_to_identity_ = true;
+  }
 
 public:
-    property_list() noexcept = default;
+  property_list() noexcept = default;
 
-    template <
-        typename... Properties,
-        typename = std::enable_if_t<(detail::is_property<std::decay_t<Properties>>::value && ...)>>
-    property_list(Properties&&... props) : property_list() {
-        (store(std::forward<Properties>(props)), ...);
-    }
+  template <typename... Properties,
+            typename = std::enable_if_t<
+                (detail::is_property<std::decay_t<Properties>>::value && ...)>>
+  property_list(Properties &&...props) : property_list() {
+    (store(std::forward<Properties>(props)), ...);
+  }
 
-    bool has_in_order() const { return in_order_; }
-    bool has_profiling() const { return profiling_; }
-    bool has_no_init() const { return no_init_; }
-    bool has_initialize_to_identity() const { return initialize_to_identity_; }
+  bool has_in_order() const { return in_order_; }
+  bool has_profiling() const { return profiling_; }
+  bool has_no_init() const { return no_init_; }
+  bool has_initialize_to_identity() const { return initialize_to_identity_; }
 };
 
 } // namespace sycl

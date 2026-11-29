@@ -17,7 +17,7 @@
  *
  * SPDX-License-Identifier: Apache-2.0
  */
- 
+
 #ifndef __PARAS_HALF_HPP__
 #define __PARAS_HALF_HPP__
 
@@ -43,11 +43,8 @@ public:
   PARAS_KERNEL_HD
   constexpr half &operator=(const half &) noexcept = default;
 
-  template <
-      typename T,
-      typename = std::enable_if_t<std::is_arithmetic_v<T>>>
-  PARAS_KERNEL_HD
-  constexpr half(T value) noexcept
+  template <typename T, typename = std::enable_if_t<std::is_arithmetic_v<T>>>
+  PARAS_KERNEL_HD constexpr half(T value) noexcept
       : value_(static_cast<_Float16>(value)) {}
 
   PARAS_KERNEL_HD
@@ -57,29 +54,25 @@ public:
 
   PARAS_KERNEL_HD
   constexpr half &operator+=(half rhs) noexcept {
-    value_ =
-        static_cast<_Float16>(value_ + rhs.value_);
+    value_ = static_cast<_Float16>(value_ + rhs.value_);
     return *this;
   }
 
   PARAS_KERNEL_HD
   constexpr half &operator-=(half rhs) noexcept {
-    value_ =
-        static_cast<_Float16>(value_ - rhs.value_);
+    value_ = static_cast<_Float16>(value_ - rhs.value_);
     return *this;
   }
 
   PARAS_KERNEL_HD
   constexpr half &operator*=(half rhs) noexcept {
-    value_ =
-        static_cast<_Float16>(value_ * rhs.value_);
+    value_ = static_cast<_Float16>(value_ * rhs.value_);
     return *this;
   }
 
   PARAS_KERNEL_HD
   constexpr half &operator/=(half rhs) noexcept {
-    value_ =
-        static_cast<_Float16>(value_ / rhs.value_);
+    value_ = static_cast<_Float16>(value_ / rhs.value_);
     return *this;
   }
 
@@ -110,72 +103,63 @@ public:
   }
 
   PARAS_KERNEL_HD
-  constexpr half operator+() const noexcept {
-    return *this;
-  }
+  constexpr half operator+() const noexcept { return *this; }
 
   PARAS_KERNEL_HD
   constexpr half operator-() const noexcept {
     return half(-static_cast<float>(value_));
   }
 
-  friend PARAS_KERNEL_HD
-  constexpr half operator+(half lhs, half rhs) noexcept {
+  friend PARAS_KERNEL_HD constexpr half operator+(half lhs, half rhs) noexcept {
     lhs += rhs;
     return lhs;
   }
 
-  friend PARAS_KERNEL_HD
-  constexpr half operator-(half lhs, half rhs) noexcept {
+  friend PARAS_KERNEL_HD constexpr half operator-(half lhs, half rhs) noexcept {
     lhs -= rhs;
     return lhs;
   }
 
-  friend PARAS_KERNEL_HD
-  constexpr half operator*(half lhs, half rhs) noexcept {
+  friend PARAS_KERNEL_HD constexpr half operator*(half lhs, half rhs) noexcept {
     lhs *= rhs;
     return lhs;
   }
 
-  friend PARAS_KERNEL_HD
-  constexpr half operator/(half lhs, half rhs) noexcept {
+  friend PARAS_KERNEL_HD constexpr half operator/(half lhs, half rhs) noexcept {
     lhs /= rhs;
     return lhs;
   }
 
-  friend PARAS_KERNEL_HD
-  constexpr bool operator==(half lhs, half rhs) noexcept {
+  friend PARAS_KERNEL_HD constexpr bool operator==(half lhs,
+                                                   half rhs) noexcept {
     return lhs.value_ == rhs.value_;
   }
 
-  friend PARAS_KERNEL_HD
-  constexpr bool operator!=(half lhs, half rhs) noexcept {
+  friend PARAS_KERNEL_HD constexpr bool operator!=(half lhs,
+                                                   half rhs) noexcept {
     return lhs.value_ != rhs.value_;
   }
 
-  friend PARAS_KERNEL_HD
-  constexpr bool operator<(half lhs, half rhs) noexcept {
+  friend PARAS_KERNEL_HD constexpr bool operator<(half lhs, half rhs) noexcept {
     return lhs.value_ < rhs.value_;
   }
 
-  friend PARAS_KERNEL_HD
-  constexpr bool operator>(half lhs, half rhs) noexcept {
+  friend PARAS_KERNEL_HD constexpr bool operator>(half lhs, half rhs) noexcept {
     return lhs.value_ > rhs.value_;
   }
 
-  friend PARAS_KERNEL_HD
-  constexpr bool operator<=(half lhs, half rhs) noexcept {
+  friend PARAS_KERNEL_HD constexpr bool operator<=(half lhs,
+                                                   half rhs) noexcept {
     return lhs.value_ <= rhs.value_;
   }
 
-  friend PARAS_KERNEL_HD
-  constexpr bool operator>=(half lhs, half rhs) noexcept {
+  friend PARAS_KERNEL_HD constexpr bool operator>=(half lhs,
+                                                   half rhs) noexcept {
     return lhs.value_ >= rhs.value_;
   }
 };
 
-static_assert(sizeof(half) == 2,
-              "sycl::half must occupy exactly 16 bits");
+static_assert(sizeof(half) == 2, "sycl::half must occupy exactly 16 bits");
 
 static_assert(alignof(half) == alignof(_Float16),
               "sycl::half has unexpected alignment");
@@ -184,8 +168,7 @@ static_assert(alignof(half) == alignof(_Float16),
 
 namespace std {
 
-template <>
-class numeric_limits<sycl::half> {
+template <> class numeric_limits<sycl::half> {
 public:
   static constexpr bool is_specialized = true;
 
@@ -193,9 +176,7 @@ public:
     return sycl::half(6.103515625e-05f);
   }
 
-  static constexpr sycl::half max() noexcept {
-    return sycl::half(65504.0f);
-  }
+  static constexpr sycl::half max() noexcept { return sycl::half(65504.0f); }
 
   static constexpr sycl::half lowest() noexcept {
     return sycl::half(-65504.0f);
@@ -229,24 +210,20 @@ public:
   static constexpr bool has_quiet_NaN = true;
   static constexpr bool has_signaling_NaN = true;
 
-  static constexpr float_denorm_style has_denorm =
-      denorm_present;
+  static constexpr float_denorm_style has_denorm = denorm_present;
 
   static constexpr bool has_denorm_loss = false;
 
   static constexpr sycl::half infinity() noexcept {
-    return sycl::half(
-        __builtin_inff());
+    return sycl::half(__builtin_inff());
   }
 
   static constexpr sycl::half quiet_NaN() noexcept {
-    return sycl::half(
-        __builtin_nanf(""));
+    return sycl::half(__builtin_nanf(""));
   }
 
   static constexpr sycl::half signaling_NaN() noexcept {
-    return sycl::half(
-        __builtin_nansf(""));
+    return sycl::half(__builtin_nansf(""));
   }
 
   static constexpr sycl::half denorm_min() noexcept {
@@ -260,10 +237,9 @@ public:
   static constexpr bool traps = false;
   static constexpr bool tinyness_before = false;
 
-  static constexpr float_round_style round_style =
-      round_to_nearest;
+  static constexpr float_round_style round_style = round_to_nearest;
 };
 
 } // namespace std
 
-#endif    // End of __PARAS_HALF_HPP__
+#endif // End of __PARAS_HALF_HPP__

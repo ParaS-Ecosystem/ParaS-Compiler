@@ -29,29 +29,29 @@
 #include "sycl/range.hpp"
 
 template <typename Func>
-void threadpool::execute_3D(const sycl::range<3>& r, Func f) {
-    size_t X = r[0], Y = r[1], Z = r[2];
-    size_t total = X * Y * Z;
-    unsigned NT = get_num_threads();
-    std::vector<std::thread> threads;
-    threads.reserve(NT);
-    size_t chunk = (total + NT - 1) / NT;
-    for (unsigned t = 0; t < NT; t++) {
-        size_t start = t * chunk;
-        size_t end = std::min(start + chunk, total);
-        if (start >= end)
-            break;
-        threads.emplace_back([=]() {
-            for (size_t idx = start; idx < end; idx++) {
-                size_t i = idx / (Y * Z);
-                size_t rem = idx % (Y * Z);
-                size_t j = rem / Z;
-                size_t k = rem % Z;
-                sycl::detail::invoke_range_kernel<3>(f, sycl::id<3>(i, j, k), r);
-            }
-        });
-    }
-    for (auto& th : threads)
-        th.join();
+void threadpool::execute_3D(const sycl::range<3> &r, Func f) {
+  size_t X = r[0], Y = r[1], Z = r[2];
+  size_t total = X * Y * Z;
+  unsigned NT = get_num_threads();
+  std::vector<std::thread> threads;
+  threads.reserve(NT);
+  size_t chunk = (total + NT - 1) / NT;
+  for (unsigned t = 0; t < NT; t++) {
+    size_t start = t * chunk;
+    size_t end = std::min(start + chunk, total);
+    if (start >= end)
+      break;
+    threads.emplace_back([=]() {
+      for (size_t idx = start; idx < end; idx++) {
+        size_t i = idx / (Y * Z);
+        size_t rem = idx % (Y * Z);
+        size_t j = rem / Z;
+        size_t k = rem % Z;
+        sycl::detail::invoke_range_kernel<3>(f, sycl::id<3>(i, j, k), r);
+      }
+    });
+  }
+  for (auto &th : threads)
+    th.join();
 }
 #endif

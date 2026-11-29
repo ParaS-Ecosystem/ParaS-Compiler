@@ -37,18 +37,19 @@
 #endif
 
 PARAS_KERNEL_HD
-inline unsigned char* paras_get_dynamic_shared_memory() noexcept {
+inline unsigned char *paras_get_dynamic_shared_memory() noexcept {
 #if defined(__CUDA_ARCH__) || defined(__HIP_DEVICE_COMPILE__)
-    extern __shared__ unsigned char paras_dynamic_shared_memory[];
-    return paras_dynamic_shared_memory;
+  extern __shared__ unsigned char paras_dynamic_shared_memory[];
+  return paras_dynamic_shared_memory;
 #else
-    return nullptr;
+  return nullptr;
 #endif
 }
 
 #ifndef PARAS_GPU_BACKEND
-#if defined(__CUDA_ARCH__) || defined(__NVPTX__) || defined(__CUDACC__) || defined(__AMDGCN__) ||  \
-    defined(__SPIRV__) || defined(__HIP_DEVICE_COMPILE__) || defined(__HIPCC__) ||                 \
+#if defined(__CUDA_ARCH__) || defined(__NVPTX__) || defined(__CUDACC__) ||     \
+    defined(__AMDGCN__) || defined(__SPIRV__) ||                               \
+    defined(__HIP_DEVICE_COMPILE__) || defined(__HIPCC__) ||                   \
     defined(__HIP_PLATFORM_AMD__) || defined(__HIP_PLATFORM_NVIDIA__)
 #define PARAS_GPU_BACKEND 1
 #else
@@ -58,15 +59,15 @@ inline unsigned char* paras_get_dynamic_shared_memory() noexcept {
 
 #ifndef __paras_if_target_host
 #if PARAS_GPU_BACKEND
-#define __paras_if_target_host(...)                                                                \
-    if constexpr (false) {                                                                         \
-        __VA_ARGS__                                                                                \
-    }
+#define __paras_if_target_host(...)                                            \
+  if constexpr (false) {                                                       \
+    __VA_ARGS__                                                                \
+  }
 #else
-#define ____paras_if_target_host(...)                                                              \
-    if constexpr (true) {                                                                          \
-        __VA_ARGS__                                                                                \
-    }
+#define ____paras_if_target_host(...)                                          \
+  if constexpr (true) {                                                        \
+    __VA_ARGS__                                                                \
+  }
 #endif
 #endif
 
@@ -88,7 +89,8 @@ inline unsigned char* paras_get_dynamic_shared_memory() noexcept {
 #if defined(__AMDGCN__) && defined(__HIP_DEVICE_COMPILE__)
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Wdeprecated-pragma"
-#if defined(__AMDGCN_WAVEFRONT_SIZE__) && __AMDGCN_WAVEFRONT_SIZE__ != PARAS_AMD_WAVEFRONT_SIZE
+#if defined(__AMDGCN_WAVEFRONT_SIZE__) &&                                      \
+    __AMDGCN_WAVEFRONT_SIZE__ != PARAS_AMD_WAVEFRONT_SIZE
 #error "PARAS_AMD_WAVEFRONT_SIZE does not match the target's wavefront size"
 #endif
 #pragma clang diagnostic pop
@@ -115,137 +117,138 @@ inline unsigned char* paras_get_dynamic_shared_memory() noexcept {
 PARAS_KERNEL_HD
 inline bool paras_any_sync(std::uint64_t mask, bool pred) {
 #if defined(__CUDA_ARCH__)
-    return __any_sync(static_cast<unsigned>(mask), pred);
+  return __any_sync(static_cast<unsigned>(mask), pred);
 #elif defined(__AMDGCN__)
-    (void)mask;
+  (void)mask;
 #if PARAS_AMD_WAVEFRONT_SIZE == 32
-    return __builtin_amdgcn_ballot_w32(pred) != 0;
+  return __builtin_amdgcn_ballot_w32(pred) != 0;
 #elif PARAS_AMD_WAVEFRONT_SIZE == 64
-    return __builtin_amdgcn_ballot_w64(pred) != 0;
+  return __builtin_amdgcn_ballot_w64(pred) != 0;
 #else
 #error "Unsupported AMDGCN wavefront size"
 #endif
 #elif defined(__HIP_DEVICE_COMPILE__)
-    (void)mask;
-    return __any(pred);
+  (void)mask;
+  return __any(pred);
 #else
-    (void)mask;
-    return pred;
+  (void)mask;
+  return pred;
 #endif
 }
 
 template <typename T>
 PARAS_KERNEL_HD inline T paras_shfl_down(std::uint64_t mask, T v, int delta) {
 #if defined(__CUDA_ARCH__)
-    return __shfl_down_sync(static_cast<unsigned>(mask), v, delta);
+  return __shfl_down_sync(static_cast<unsigned>(mask), v, delta);
 #elif defined(__AMDGCN__)
-    (void)mask;
-    return __shfl_down(v, delta);
+  (void)mask;
+  return __shfl_down(v, delta);
 #elif defined(__HIP_DEVICE_COMPILE__)
-    return __shfl_down_sync(mask, v, delta);
+  return __shfl_down_sync(mask, v, delta);
 #else
-    (void)mask;
-    (void)delta;
-    return v;
+  (void)mask;
+  (void)delta;
+  return v;
 #endif
 }
 
 template <typename T>
 PARAS_KERNEL_HD inline T paras_shfl_up(std::uint64_t mask, T v, int delta) {
 #if defined(__CUDA_ARCH__)
-    return __shfl_up_sync(static_cast<unsigned>(mask), v, delta);
+  return __shfl_up_sync(static_cast<unsigned>(mask), v, delta);
 #elif defined(__AMDGCN__)
-    (void)mask;
-    return __shfl_up(v, delta);
+  (void)mask;
+  return __shfl_up(v, delta);
 #elif defined(__HIP_DEVICE_COMPILE__)
-    return __shfl_up_sync(mask, v, delta);
+  return __shfl_up_sync(mask, v, delta);
 #else
-    (void)mask;
-    (void)delta;
-    return v;
+  (void)mask;
+  (void)delta;
+  return v;
 #endif
 }
 
 template <typename T>
 PARAS_KERNEL_HD inline T paras_shfl(std::uint64_t mask, T v, int lane) {
 #if defined(__CUDA_ARCH__)
-    return __shfl_sync(static_cast<unsigned>(mask), v, lane);
+  return __shfl_sync(static_cast<unsigned>(mask), v, lane);
 #elif defined(__AMDGCN__)
-    (void)mask;
-    return __shfl(v, lane);
+  (void)mask;
+  return __shfl(v, lane);
 #elif defined(__HIP_DEVICE_COMPILE__)
-    return __shfl_sync(mask, v, lane);
+  return __shfl_sync(mask, v, lane);
 #else
-    (void)mask;
-    (void)lane;
-    return v;
+  (void)mask;
+  (void)lane;
+  return v;
 #endif
 }
 
 template <typename T>
-PARAS_KERNEL_HD inline T paras_shfl_xor(std::uint64_t mask, T v, int lane_mask) {
+PARAS_KERNEL_HD inline T paras_shfl_xor(std::uint64_t mask, T v,
+                                        int lane_mask) {
 #if defined(__CUDA_ARCH__)
-    return __shfl_xor_sync(static_cast<unsigned>(mask), v, lane_mask);
+  return __shfl_xor_sync(static_cast<unsigned>(mask), v, lane_mask);
 #elif defined(__AMDGCN__)
-    (void)mask;
-    return __shfl_xor(v, lane_mask);
+  (void)mask;
+  return __shfl_xor(v, lane_mask);
 #elif defined(__HIP_DEVICE_COMPILE__)
-    return __shfl_xor_sync(mask, v, lane_mask);
+  return __shfl_xor_sync(mask, v, lane_mask);
 #else
-    (void)mask;
-    (void)lane_mask;
-    return v;
+  (void)mask;
+  (void)lane_mask;
+  return v;
 #endif
 }
 
 PARAS_KERNEL_HD
 inline std::uint64_t paras_active_mask() {
 #if defined(__CUDA_ARCH__)
-    return static_cast<std::uint64_t>(__activemask());
+  return static_cast<std::uint64_t>(__activemask());
 
 #elif defined(__HIP_DEVICE_COMPILE__) && defined(__HIP_PLATFORM_NVIDIA__)
-    return static_cast<std::uint64_t>(__activemask());
+  return static_cast<std::uint64_t>(__activemask());
 
 #elif defined(__AMDGCN__)
 #if PARAS_AMD_WAVEFRONT_SIZE == 32
-    return static_cast<std::uint64_t>(__builtin_amdgcn_read_exec_lo());
+  return static_cast<std::uint64_t>(__builtin_amdgcn_read_exec_lo());
 #elif PARAS_AMD_WAVEFRONT_SIZE == 64
-    return static_cast<std::uint64_t>(__builtin_amdgcn_read_exec());
+  return static_cast<std::uint64_t>(__builtin_amdgcn_read_exec());
 #else
 #error "Unsupported AMDGCN wavefront size"
 #endif
 
 #else
-    return 0xffffffffu;
+  return 0xffffffffu;
 #endif
 }
 
 PARAS_KERNEL_HD
 inline void paras_syncwarp(std::uint64_t mask = 0xffffffffu) {
 #if defined(__CUDA_ARCH__)
-    __syncwarp(static_cast<unsigned>(mask));
+  __syncwarp(static_cast<unsigned>(mask));
 #elif defined(__HIP_DEVICE_COMPILE__) && defined(__HIP_PLATFORM_NVIDIA__)
-    __syncwarp(static_cast<unsigned>(mask));
+  __syncwarp(static_cast<unsigned>(mask));
 #elif defined(__AMDGCN__)
-    (void)mask;
-    __builtin_amdgcn_wave_barrier();
+  (void)mask;
+  __builtin_amdgcn_wave_barrier();
 #else
-    (void)mask;
+  (void)mask;
 #endif
 }
 
 PARAS_KERNEL_HD
 inline void paras_syncthreads() {
 #if defined(__CUDA_ARCH__)
-    __syncthreads();
+  __syncthreads();
 #elif defined(__AMDGCN__)
-    __builtin_amdgcn_fence(__ATOMIC_RELEASE, "workgroup");
-    __builtin_amdgcn_s_barrier();
-    __builtin_amdgcn_fence(__ATOMIC_ACQUIRE, "workgroup");
+  __builtin_amdgcn_fence(__ATOMIC_RELEASE, "workgroup");
+  __builtin_amdgcn_s_barrier();
+  __builtin_amdgcn_fence(__ATOMIC_ACQUIRE, "workgroup");
 #elif defined(__HIP_DEVICE_COMPILE__)
-    __syncthreads();
+  __syncthreads();
 #else
-    paras_host_detail::work_group_barrier();
+  paras_host_detail::work_group_barrier();
 #endif
 }
 
@@ -262,8 +265,9 @@ inline void paras_syncthreads() {
 #define GMX_HOSTDEVICE_ATTRIBUTE __host__ __device__
 
 template <typename PointerType, typename IndexType, bool aligned>
-PARAS_KERNEL_HD inline PointerType indexedAddress(PointerType address, IndexType index) {
-    return address + index;
+PARAS_KERNEL_HD inline PointerType indexedAddress(PointerType address,
+                                                  IndexType index) {
+  return address + index;
 }
 
 #ifdef GMX_ALWAYS_INLINE
