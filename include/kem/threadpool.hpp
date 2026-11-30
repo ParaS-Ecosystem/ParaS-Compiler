@@ -269,8 +269,10 @@ inline void handler::memcpy(void *dest, const void *src, size_t num_bytes) {
 
 } // namespace sycl
 
-template <typename T> inline void free(T *ptr, const threadpool &q) {
-  sycl::free(static_cast<void *>(ptr), q);
+// ParaS-generated code may lower a sycl::queue to threadpool. Keep this
+// adapter non-templated so typed sycl::free calls remain unambiguous.
+inline void free(void *ptr, const threadpool &q) {
+  sycl::free(ptr, q);
 }
 
 #endif
