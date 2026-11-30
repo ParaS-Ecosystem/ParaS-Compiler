@@ -1063,9 +1063,6 @@ inline void sycl::queue::wait_and_throw() const {
 #endif
 }
 
-// ParaS-generated code may lower a sycl::queue to cuda_threadpool. Keep this
-// adapter non-templated so typed calls with an ordinary sycl::queue do not
-// become ambiguous with sycl::free(void *, const sycl::queue &).
 #if (PARAS_CUDA_BACKEND)
 inline void free(void *ptr, const cuda_threadpool &q) {
   sycl::free(ptr, q);
