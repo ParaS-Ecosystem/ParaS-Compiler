@@ -22,6 +22,7 @@
 #define __PARAS_MATH_HPP__
 
 #include <cmath>
+#include <climits>
 #include <algorithm>
 #include "kem_gpu/gpu_utilities.hpp"
 #include "functional.hpp"
@@ -29,6 +30,13 @@
 #include "data_types.hpp"
 
 namespace sycl {
+
+PARAS_KERNEL_HD inline double cbrt(int x) { return ::cbrt(static_cast<double>(x)); }
+PARAS_KERNEL_HD inline double cbrt(unsigned int x) { return ::cbrt(static_cast<double>(x)); }
+PARAS_KERNEL_HD inline double cbrt(long x) { return ::cbrt(static_cast<double>(x)); }
+PARAS_KERNEL_HD inline double cbrt(unsigned long x) { return ::cbrt(static_cast<double>(x)); }
+PARAS_KERNEL_HD inline double cbrt(long long x) { return ::cbrt(static_cast<double>(x)); }
+PARAS_KERNEL_HD inline double cbrt(unsigned long long x) { return ::cbrt(static_cast<double>(x)); }
 
 template <typename T, std::size_t N> class marray;
 template <typename T, int N> class vec;

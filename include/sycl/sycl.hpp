@@ -23,6 +23,8 @@
 
 #ifndef SYCL_LANGUAGE_VERSION
 #define SYCL_LANGUAGE_VERSION 202012L
+
+#include <assert.h>
 #endif
 
 #include "kem_gpu/hd_region.hpp"

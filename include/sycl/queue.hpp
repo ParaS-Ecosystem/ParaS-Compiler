@@ -145,9 +145,21 @@ public:
     return e;
   }
 
-  void wait();
+  template <typename CGF>
+  event submit(CGF cgf, const property_list &propList) {
+    (void)propList;
+    return submit(cgf);
+  }
 
-  void wait_and_throw();
+  template <typename Func> event spawn_1D(Func f) {
+    return submit([&](handler &cgh) { f(cgh); });
+  }
+
+  template <typename Func> event spawn_1D_event(Func f) { return spawn_1D(f); }
+
+  void wait() const;
+
+  void wait_and_throw() const;
 
   device get_device() const { return dev_; }
   context get_context() const {
@@ -403,9 +415,9 @@ private:
       std::make_shared<detail::pending_events>();
 
 public:
-  void paras_wait_pending() { pending_->wait_all(); }
+  void paras_wait_pending() const { pending_->wait_all(); }
   cuda_threadpool &paras_gpu_pool() const { return get_or_create_gpu_pool(); }
-  void pending_report_all() { pending_->report_all(); }
+  void pending_report_all() const { pending_->report_all(); }
 
 private:
   mutable std::shared_ptr<cuda_threadpool> gpu_pool_{};
@@ -426,7 +438,7 @@ private:
   };
 
   inline void rec_async_exceptn(std::exception_ptr excp);
-  inline void throw_async_exceptns();
+  inline void throw_async_exceptns() const;
 
   std::shared_ptr<async_state> async_state_ = std::make_shared<async_state>();
 
@@ -445,7 +457,7 @@ inline void sycl::queue::rec_async_exceptn(std::exception_ptr ex) {
   async_state_->exceptions.push_back(std::move(ex));
 }
 
-inline void sycl::queue::throw_async_exceptns() {
+inline void sycl::queue::throw_async_exceptns() const {
   std::vector<std::exception_ptr> excps;
 
   {
@@ -461,8 +473,8 @@ inline void sycl::queue::throw_async_exceptns() {
 } // namespace sycl
 
 #if !PARAS_GPU_BACKEND
-inline void sycl::queue::wait() { paras_wait_pending(); }
-inline void sycl::queue::wait_and_throw() { pending_report_all(); }
+inline void sycl::queue::wait() const { paras_wait_pending(); }
+inline void sycl::queue::wait_and_throw() const { pending_report_all(); }
 #endif
 
 namespace std {

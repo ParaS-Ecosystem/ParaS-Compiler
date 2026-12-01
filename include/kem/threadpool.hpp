@@ -207,13 +207,13 @@ public:
     return e;
   }
 
-  void wait() { pending_->wait_all(); }
+  void wait() const { pending_->wait_all(); }
   void paras_add_pending(sycl::event e) {
     paras_attach_reporter(e);
     pending_->add(e);
   }
 
-  void wait_and_throw() { pending_->report_all(); }
+  void wait_and_throw() const { pending_->report_all(); }
 
   template <typename Func> void execute_1D(const sycl::range<1> &r, Func f);
 

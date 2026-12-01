@@ -549,6 +549,12 @@ public:
     pending_->report_all();
   }
 
+  void wait() const { const_cast<cuda_threadpool *>(this)->wait(); }
+
+  void wait_and_throw() const {
+    const_cast<cuda_threadpool *>(this)->wait_and_throw();
+  }
+
   template <typename Func> void gpu_execute_1D(const sycl::range<1> &r, Func f);
 
   template <typename Func> void gpu_execute_1D_async(Func f);
@@ -1045,7 +1051,7 @@ template <typename Func> sycl::event cuda_threadpool::spawn_ND(Func f) {
 
 #include "kem_gpu/handler_impl.hpp"
 
-inline void sycl::queue::wait() {
+inline void sycl::queue::wait() const {
   paras_wait_pending();
   if (gpu_pool_) {
     gpu_pool_->wait();
@@ -1054,7 +1060,7 @@ inline void sycl::queue::wait() {
   }
 }
 
-inline void sycl::queue::wait_and_throw() {
+inline void sycl::queue::wait_and_throw() const {
   if (gpu_pool_) {
     gpu_pool_->wait_and_throw();
   } else if (gpu_state_->stream != nullptr) {
