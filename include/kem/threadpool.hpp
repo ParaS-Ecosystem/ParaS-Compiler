@@ -269,8 +269,6 @@ inline void handler::memcpy(void *dest, const void *src, size_t num_bytes) {
 
 } // namespace sycl
 
-inline void free(void *ptr, const threadpool &q) {
-  sycl::free(ptr, q);
-}
+inline void free(void *ptr, const threadpool &q) { sycl::free(ptr, q); }
 
 #endif
