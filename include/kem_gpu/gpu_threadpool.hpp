@@ -1129,4 +1129,6 @@ PARAS_HD_REGION_CLOSE
 #undef PARAS_HD_REGION_ACTIVE
 #endif
 
+inline void free(void *ptr, const cuda_threadpool &q) { sycl::free(ptr, q); }
+
 #endif
