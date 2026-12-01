@@ -55,6 +55,15 @@ if(PARAS_GCC_TOOLCHAIN)
 	string(APPEND CMAKE_SHARED_LINKER_FLAGS " -L${PARAS_GCC_LIBDIR} -Wl,-rpath,${PARAS_GCC_LIBDIR}")
 endif()
 
+option(PARAS_BUFFERS "Enable sycl::buffer and sycl::accessor for GPU targets (CPU builds always have them; default OFF: GPU code is USM only)" OFF)
+if(PARAS_BUFFERS)
+	set(PARAS_BUFFERS_DEFAULT 1)
+	message(STATUS "sycl::buffer / sycl::accessor: on for CPU and GPU (PARAS_BUFFERS=ON)")
+else()
+	set(PARAS_BUFFERS_DEFAULT 0)
+	message(STATUS "sycl::buffer / sycl::accessor: on for CPU, off for GPU (PARAS_BUFFERS=OFF)")
+endif()
+
 #include_directories(${PROJECT_SOURCE_DIR}/include)
 
 if(NOT DEFINED PARAS_INSTALL_PREFIX)
@@ -76,6 +85,7 @@ else()
 #define PARAS_BASE_COMPILER \"${PARAS_BASE_COMPILER}\"
 #define PARAS_GCC_TOOLCHAIN \"${PARAS_GCC_TOOLCHAIN}\"
 #define PARAS_GCC_LIBDIR \"${PARAS_GCC_LIBDIR}\"
+#define PARAS_BUFFERS_DEFAULT ${PARAS_BUFFERS_DEFAULT}
 #endif
 ")
 	endif()

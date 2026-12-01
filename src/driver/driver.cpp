@@ -451,6 +451,16 @@ std::vector<std::vector<std::string>> parseCommandLineArgs(int argc,
       }))
     args.push_back(std::string("--gcc-toolchain=") + PARAS_GCC_TOOLCHAIN);
 
+#ifndef PARAS_BUFFERS_DEFAULT
+#define PARAS_BUFFERS_DEFAULT 0
+#endif
+  if (std::none_of(args.begin(), args.end(), [](const std::string &a) {
+        return a.rfind("-DPARAS_BUFFERS", 0) == 0 ||
+               a.rfind("-UPARAS_BUFFERS", 0) == 0;
+      }))
+    args.push_back(PARAS_BUFFERS_DEFAULT ? "-DPARAS_BUFFERS=1"
+                                         : "-DPARAS_BUFFERS=0");
+
   std::vector<std::string> bkend_target(4);
   bool found = false;
   bool llvmResDirFound = false;

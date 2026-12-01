@@ -34,6 +34,16 @@
 #include "local_ptr.hpp"
 #include "sampler.hpp"
 #include "../utilities/internal_utils.hpp"
+#include "../kem_gpu/gpu_utilities.hpp"
+
+#ifndef PARAS_BUFFERS
+#define PARAS_BUFFERS 0
+#endif
+#if PARAS_BUFFERS || !PARAS_GPU_BACKEND
+#define PARAS_BUFFERS_ENABLED 1
+#else
+#define PARAS_BUFFERS_ENABLED 0
+#endif
 
 #include <cstddef>
 #include <cstring>
@@ -242,6 +252,7 @@ template <typename T> struct paras_acc_ptr {
 };
 } // namespace detail
 
+#if PARAS_BUFFERS_ENABLED
 template <typename DataT, int Dimensions = 1,
           access::mode AccessMode = access::mode::read_write,
           target AccessTarget = target::device,
@@ -1333,6 +1344,7 @@ template <typename T, int D, typename A, typename TagT,
           typename = decltype(TagT::value)>
 host_accessor(buffer<T, D, A> &, range<D>, id<D>, TagT,
               const property_list & = {}) -> host_accessor<T, D, TagT::value>;
+#endif
 
 template <typename DataT, int Dimensions = 1> class local_accessor {
 public:
@@ -1543,6 +1555,7 @@ private:
 
 namespace sycl {
 
+#if PARAS_BUFFERS_ENABLED
 template <typename DataT, int Dimensions, access::mode AccessMode,
           access::placeholder IsPlaceholder>
 multi_ptr(
@@ -1550,6 +1563,7 @@ multi_ptr(
     -> multi_ptr<std::conditional_t<AccessMode == access::mode::read,
                                     const DataT, DataT>,
                  access::address_space::global_space, access::decorated::no>;
+#endif
 
 template <typename DataT, int Dimensions>
 multi_ptr(local_accessor<DataT, Dimensions>)
@@ -1559,6 +1573,7 @@ multi_ptr(local_accessor<DataT, Dimensions>)
 } // namespace sycl
 
 namespace std {
+#if PARAS_BUFFERS_ENABLED
 template <typename DataT, int Dimensions, sycl::access::mode AccessMode,
           sycl::target AccessTarget, sycl::access::placeholder IsPlaceholder>
 struct hash<sycl::accessor<DataT, Dimensions, AccessMode, AccessTarget,
@@ -1577,6 +1592,7 @@ struct hash<sycl::host_accessor<DataT, Dimensions, AccessMode>> {
     return std::hash<const void *>{}(static_cast<const void *>(a.paras_raw()));
   }
 };
+#endif
 
 template <typename DataT, int Dimensions>
 struct hash<sycl::local_accessor<DataT, Dimensions>> {
