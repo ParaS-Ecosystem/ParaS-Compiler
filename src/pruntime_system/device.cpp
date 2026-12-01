@@ -112,17 +112,16 @@ device::device(::paras_extension::device_ctor_tag, std::string name,
                std::size_t max_work_group_size,
                std::uint64_t global_mem_size_bytes,
                info::local_mem_type local_mem_type, bool is_cpu, bool is_gpu,
-               bool is_accelerator, int native_id, bool fp16, bool fp64, bool have_queue_profiling)
+               bool is_accelerator, int native_id, bool fp16, bool fp64,
+               bool have_queue_profiling)
     : name_(std::move(name)), vendor_(std::move(vendor)),
       driver_version_(std::move(driver_version)), version_(std::move(version)),
       max_compute_units_(max_compute_units),
       max_work_group_size_(max_work_group_size),
       global_mem_size_bytes_(global_mem_size_bytes),
       local_mem_type_(local_mem_type), is_cpu_(is_cpu), is_gpu_(is_gpu),
-      is_accelerator_(is_accelerator), native_id_(native_id),
-      have_fp16_(fp16),
-      have_fp64_(fp64),
-      have_queue_profiling_(have_queue_profiling) {
+      is_accelerator_(is_accelerator), native_id_(native_id), have_fp16_(fp16),
+      have_fp64_(fp64), have_queue_profiling_(have_queue_profiling) {
   paras_extension::trim_inplace(name_);
   paras_extension::trim_inplace(vendor_);
   paras_extension::trim_inplace(driver_version_);
@@ -174,8 +173,7 @@ enumerate_physical_devices(sycl::info::device_type type) {
   return out;
 }
 
-}
-
+} // namespace paras_extension
 
 namespace {
 struct ParasXnackDefault {
@@ -183,8 +181,8 @@ struct ParasXnackDefault {
     const char *off = std::getenv("PARAS_NO_XNACK");
     if (off != nullptr && off[0] == '1')
       return;
-    setenv("HSA_XNACK", "1",  0);
+    setenv("HSA_XNACK", "1", 0);
   }
 };
 __attribute__((init_priority(101))) ParasXnackDefault paras_xnack_default;
-}
+} // namespace

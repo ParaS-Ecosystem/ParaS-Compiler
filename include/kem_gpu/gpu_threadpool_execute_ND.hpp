@@ -34,8 +34,10 @@
 template <typename Func>
 __global__ void gpu_execute_2D_grid_kernel(std::size_t rows, std::size_t cols,
                                            Func f) {
-  const std::size_t rowStride = static_cast<std::size_t>(gridDim.y) * blockDim.y;
-  const std::size_t colStride = static_cast<std::size_t>(gridDim.x) * blockDim.x;
+  const std::size_t rowStride =
+      static_cast<std::size_t>(gridDim.y) * blockDim.y;
+  const std::size_t colStride =
+      static_cast<std::size_t>(gridDim.x) * blockDim.x;
   for (std::size_t row =
            static_cast<std::size_t>(blockIdx.y) * blockDim.y + threadIdx.y;
        row < rows; row += rowStride) {
@@ -103,8 +105,8 @@ void cuda_threadpool::gpu_execute_3D(const sycl::range<3> &r, Func f) {
 
   constexpr unsigned int threadsPerBlock = 256;
   const std::size_t wanted = (total + threadsPerBlock - 1) / threadsPerBlock;
-  const unsigned int blocks = static_cast<unsigned int>(
-      wanted < 65535u * 32u ? wanted : 65535u * 32u);
+  const unsigned int blocks =
+      static_cast<unsigned int>(wanted < 65535u * 32u ? wanted : 65535u * 32u);
 
   (void)cudaGetLastError();
   gpu_execute_3D_linear_kernel<<<blocks, threadsPerBlock, 0, stream>>>(X, Y, Z,
@@ -113,4 +115,4 @@ void cuda_threadpool::gpu_execute_3D(const sycl::range<3> &r, Func f) {
   paras_command_enqueued("3D kernel execution failed");
 }
 
-#endif		/** End of gpu_threadpool_execute_ND >*/
+#endif /** End of gpu_threadpool_execute_ND >*/

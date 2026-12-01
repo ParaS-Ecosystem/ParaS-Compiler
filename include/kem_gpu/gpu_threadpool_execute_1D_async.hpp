@@ -45,4 +45,4 @@ template <typename Func> void cuda_threadpool::gpu_execute_1D_async(Func f) {
   paras_command_enqueued("async 1D kernel execution failed");
 }
 
-#endif 		/** End of gpu_threadpool_execute_1D_async >*/
+#endif /** End of gpu_threadpool_execute_1D_async >*/

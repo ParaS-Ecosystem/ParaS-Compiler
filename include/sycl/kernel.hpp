@@ -18,7 +18,6 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-
 #ifndef __PARAS_KERNEL_HPP__
 #define __PARAS_KERNEL_HPP__
 
@@ -140,17 +139,15 @@ inline void check_bundle_devices(const context &ctx,
   if (for_bundle)
     for (const auto &d : devs)
       if (!state_supported(state, d))
-        throw exception(make_error_code(errc::invalid),
-                        std::string("kernel bundle: no device image in ") +
-                            state_name(state) +
-                            " state (the device has no online " +
-                            (state == bundle_state::input ? "compiler"
-                                                          : "linker") +
-                            ")");
+        throw exception(
+            make_error_code(errc::invalid),
+            std::string("kernel bundle: no device image in ") +
+                state_name(state) + " state (the device has no online " +
+                (state == bundle_state::input ? "compiler" : "linker") + ")");
 }
 
-inline std::shared_ptr<image_impl>
-make_image(const kernel_info *ki, const std::vector<device> &devs) {
+inline std::shared_ptr<image_impl> make_image(const kernel_info *ki,
+                                              const std::vector<device> &devs) {
   auto im = std::make_shared<image_impl>();
   im->ki = ki;
   for (const auto &d : devs)
@@ -275,7 +272,7 @@ const std::vector<unsigned char> *bundle_spec_value(const bundle_impl &b) {
   return it == b.spec.end() ? nullptr : &it->second;
 }
 
-}
+} // namespace detail
 
 class kernel {
 public:
@@ -450,13 +447,10 @@ public:
     return kernel(ki, b_);
   }
 
-  bool contains_specialization_constants() const noexcept {
-    return !empty();
-  }
+  bool contains_specialization_constants() const noexcept { return !empty(); }
   bool native_specialization_constant() const noexcept { return false; }
 
-  template <auto &SpecName>
-  bool has_specialization_constant() const noexcept {
+  template <auto &SpecName> bool has_specialization_constant() const noexcept {
     for (const auto &im : b_->images) {
       const detail::kernel_info *ki = im->ki;
       if (std::find(ki->props.spec_uses.begin(), ki->props.spec_uses.end(),
@@ -467,8 +461,7 @@ public:
     return false;
   }
 
-  template <auto &SpecName,
-            bundle_state S = State,
+  template <auto &SpecName, bundle_state S = State,
             typename = std::enable_if_t<S == bundle_state::input>>
   void set_specialization_constant(
       typename std::remove_reference_t<decltype(SpecName)>::value_type value) {
@@ -532,7 +525,6 @@ kernel::get_kernel_bundle() const {
       std::const_pointer_cast<detail::bundle_impl>(bundle_));
 }
 
-
 template <typename KernelName> kernel_id get_kernel_id() {
   const detail::kernel_info *ki =
       detail::find_kernel(&detail::type_key<KernelName>::value);
@@ -564,13 +556,12 @@ template <typename KernelName> bool is_compatible(const device &dev) {
   return ki == nullptr || detail::kernel_compatible(ki, dev);
 }
 
-
 template <bundle_state State>
 kernel_bundle<State> get_kernel_bundle(const context &ctx,
                                        const std::vector<device> &devs) {
   detail::check_bundle_devices(ctx, devs, State, true);
-  return kernel_bundle<State>(detail::make_bundle(
-      ctx, devs, State, detail::compatible_kernels(devs)));
+  return kernel_bundle<State>(
+      detail::make_bundle(ctx, devs, State, detail::compatible_kernels(devs)));
 }
 
 template <bundle_state State>
@@ -590,7 +581,8 @@ kernel_bundle<State> get_kernel_bundle(const context &ctx,
     if (!any)
       throw exception(make_error_code(errc::invalid),
                       std::string("get_kernel_bundle: kernel ") +
-                          id.get_name() + " is not compatible with any of "
+                          id.get_name() +
+                          " is not compatible with any of "
                           "the devices");
   }
   return kernel_bundle<State>(
@@ -604,8 +596,8 @@ kernel_bundle<State> get_kernel_bundle(const context &ctx,
 }
 
 template <bundle_state State, typename Selector,
-          typename = std::enable_if_t<
-              std::is_invocable_r_v<bool, Selector, const device_image<State> &>>>
+          typename = std::enable_if_t<std::is_invocable_r_v<
+              bool, Selector, const device_image<State> &>>>
 kernel_bundle<State> get_kernel_bundle(const context &ctx,
                                        const std::vector<device> &devs,
                                        Selector selector) {
@@ -619,8 +611,8 @@ kernel_bundle<State> get_kernel_bundle(const context &ctx,
 }
 
 template <bundle_state State, typename Selector,
-          typename = std::enable_if_t<
-              std::is_invocable_r_v<bool, Selector, const device_image<State> &>>>
+          typename = std::enable_if_t<std::is_invocable_r_v<
+              bool, Selector, const device_image<State> &>>>
 kernel_bundle<State> get_kernel_bundle(const context &ctx, Selector selector) {
   return get_kernel_bundle<State>(ctx, ctx.get_devices(), selector);
 }
@@ -636,7 +628,6 @@ template <typename KernelName, bundle_state State>
 kernel_bundle<State> get_kernel_bundle(const context &ctx) {
   return get_kernel_bundle<KernelName, State>(ctx, ctx.get_devices());
 }
-
 
 template <bundle_state State>
 bool has_kernel_bundle(const context &ctx, const std::vector<device> &devs) {
@@ -681,7 +672,6 @@ bool has_kernel_bundle(const context &ctx) {
   return has_kernel_bundle<KernelName, State>(ctx, ctx.get_devices());
 }
 
-
 template <bundle_state State>
 kernel_bundle<State> join(const std::vector<kernel_bundle<State>> &bundles) {
   auto out = std::make_shared<detail::bundle_impl>();
@@ -724,7 +714,8 @@ kernel_bundle<To> transition(const kernel_bundle<From> &kb,
   for (const auto &d : devs) {
     if (To == bundle_state::object && !d.has(aspect::online_compiler))
       throw exception(make_error_code(errc::feature_not_supported),
-                      std::string(what) + ": the device has no online compiler");
+                      std::string(what) +
+                          ": the device has no online compiler");
     if (From == bundle_state::object && !d.has(aspect::online_linker))
       throw exception(make_error_code(errc::feature_not_supported),
                       std::string(what) + ": the device has no online linker");
@@ -736,7 +727,7 @@ kernel_bundle<To> transition(const kernel_bundle<From> &kb,
   out->spec = b.spec;
   return kernel_bundle<To>(out);
 }
-}
+} // namespace detail
 
 inline kernel_bundle<bundle_state::object>
 compile(const kernel_bundle<bundle_state::input> &in,
@@ -822,6 +813,6 @@ template <sycl::bundle_state State> struct hash<sycl::kernel_bundle<State>> {
     return std::hash<const void *>{}(b.paras_impl().get());
   }
 };
-}
+} // namespace std
 
 #endif

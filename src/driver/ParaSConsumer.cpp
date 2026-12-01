@@ -54,150 +54,150 @@ ParaSConsumer::ParaSConsumer(clang::Rewriter &r,
   const char *noQueueRewrite = std::getenv("PARAS_NO_QUEUE_REWRITE");
   const bool rewriteQueues = !(noQueueRewrite && noQueueRewrite[0] == '1');
   if (rewriteQueues) {
-  matchers.addMatcher(
-      clang::ast_matchers::traverse(
-          clang::TK_IgnoreUnlessSpelledInSource,
-          clang::ast_matchers::callExpr(clang::ast_matchers::callee(
-              clang::ast_matchers::memberExpr(
-                  clang::ast_matchers::member(
-                      clang::ast_matchers::hasName("sycl::queue::submit")))
-                  .bind("memberexpr"))))
-          .bind("submitCall"),
-      &s_callback);
+    matchers.addMatcher(
+        clang::ast_matchers::traverse(
+            clang::TK_IgnoreUnlessSpelledInSource,
+            clang::ast_matchers::callExpr(clang::ast_matchers::callee(
+                clang::ast_matchers::memberExpr(
+                    clang::ast_matchers::member(
+                        clang::ast_matchers::hasName("sycl::queue::submit")))
+                    .bind("memberexpr"))))
+            .bind("submitCall"),
+        &s_callback);
 
-  matchers.addMatcher(
-      traverse(
-          clang::TK_IgnoreUnlessSpelledInSource,
-          callExpr(callee(memberExpr(member(hasName("sycl::queue::submit")))
-                              .bind("memberexpr-pf")),
-                   hasArgument(
-                       0, lambdaExpr(hasDescendant(
-                              callExpr(callee(functionDecl(hasName(
-                                           "sycl::handler::parallel_for"))),
-                                       hasDescendant(cxxConstructExpr(hasType(
-                                           classTemplateSpecializationDecl(
-                                               hasName("sycl::range"),
-                                               hasTemplateArgument(
-                                                   0, templateArgument().bind(
-                                                          "rangeDim")))))))
-                                  .bind("parallelforCall"))))))
-          .bind("submit-with-parallelfor"),
-      &s_callback);
+    matchers.addMatcher(
+        traverse(
+            clang::TK_IgnoreUnlessSpelledInSource,
+            callExpr(callee(memberExpr(member(hasName("sycl::queue::submit")))
+                                .bind("memberexpr-pf")),
+                     hasArgument(
+                         0, lambdaExpr(hasDescendant(
+                                callExpr(callee(functionDecl(hasName(
+                                             "sycl::handler::parallel_for"))),
+                                         hasDescendant(cxxConstructExpr(hasType(
+                                             classTemplateSpecializationDecl(
+                                                 hasName("sycl::range"),
+                                                 hasTemplateArgument(
+                                                     0, templateArgument().bind(
+                                                            "rangeDim")))))))
+                                    .bind("parallelforCall"))))))
+            .bind("submit-with-parallelfor"),
+        &s_callback);
 
-  matchers.addMatcher(
-      clang::ast_matchers::traverse(
-          clang::TK_IgnoreUnlessSpelledInSource,
-          clang::ast_matchers::varDecl(
-              clang::ast_matchers::hasType(clang::ast_matchers::cxxRecordDecl(
-                  clang::ast_matchers::hasName("sycl::queue")))))
-          .bind("vardecl-1"),
-      &vdr_callback);
+    matchers.addMatcher(
+        clang::ast_matchers::traverse(
+            clang::TK_IgnoreUnlessSpelledInSource,
+            clang::ast_matchers::varDecl(
+                clang::ast_matchers::hasType(clang::ast_matchers::cxxRecordDecl(
+                    clang::ast_matchers::hasName("sycl::queue")))))
+            .bind("vardecl-1"),
+        &vdr_callback);
 
-  matchers.addMatcher(
-      clang::ast_matchers::traverse(
-          clang::TK_IgnoreUnlessSpelledInSource,
-          clang::ast_matchers::varDecl(clang::ast_matchers::hasType(
-              clang::ast_matchers::references(clang::ast_matchers::qualType(
-                  clang::ast_matchers::hasDeclaration(
-                      clang::ast_matchers::recordDecl(
-                          clang::ast_matchers::matchesName("sycl::queue"))))))))
-          .bind("vardecl-2"),
-      &vdr_callback);
+    matchers.addMatcher(
+        clang::ast_matchers::traverse(
+            clang::TK_IgnoreUnlessSpelledInSource,
+            clang::ast_matchers::varDecl(clang::ast_matchers::hasType(
+                clang::ast_matchers::references(clang::ast_matchers::qualType(
+                    clang::ast_matchers::hasDeclaration(
+                        clang::ast_matchers::recordDecl(
+                            clang::ast_matchers::matchesName(
+                                "sycl::queue"))))))))
+            .bind("vardecl-2"),
+        &vdr_callback);
 
-  matchers.addMatcher(
-      clang::ast_matchers::traverse(
-          clang::TK_IgnoreUnlessSpelledInSource,
-          clang::ast_matchers::fieldDecl(
-              clang::ast_matchers::hasType(
-                  clang::ast_matchers::qualType(clang::ast_matchers::anyOf(
+    matchers.addMatcher(
+        clang::ast_matchers::traverse(
+            clang::TK_IgnoreUnlessSpelledInSource,
+            clang::ast_matchers::fieldDecl(
+                clang::ast_matchers::hasType(
+                    clang::ast_matchers::qualType(clang::ast_matchers::anyOf(
 
-                      clang::ast_matchers::hasUnqualifiedDesugaredType(
-                          clang::ast_matchers::recordType(
-                              clang::ast_matchers::hasDeclaration(
-                                  clang::ast_matchers::cxxRecordDecl(
-                                      clang::ast_matchers::hasName(
-                                          "sycl::queue"))))),
+                        clang::ast_matchers::hasUnqualifiedDesugaredType(
+                            clang::ast_matchers::recordType(
+                                clang::ast_matchers::hasDeclaration(
+                                    clang::ast_matchers::cxxRecordDecl(
+                                        clang::ast_matchers::hasName(
+                                            "sycl::queue"))))),
 
-                      clang::ast_matchers::references(
-                          clang::ast_matchers::hasUnqualifiedDesugaredType(
-                              clang::ast_matchers::recordType(
-                                  clang::ast_matchers::hasDeclaration(
-                                      clang::ast_matchers::cxxRecordDecl(
-                                          clang::ast_matchers::hasName(
-                                              "sycl::queue"))))))))))
-              .bind("vardecl-4")),
-      &vdr_callback);
+                        clang::ast_matchers::references(
+                            clang::ast_matchers::hasUnqualifiedDesugaredType(
+                                clang::ast_matchers::recordType(
+                                    clang::ast_matchers::hasDeclaration(
+                                        clang::ast_matchers::cxxRecordDecl(
+                                            clang::ast_matchers::hasName(
+                                                "sycl::queue"))))))))))
+                .bind("vardecl-4")),
+        &vdr_callback);
 
-  matchers.addMatcher(
-      clang::ast_matchers::traverse(
-          clang::TK_IgnoreUnlessSpelledInSource,
-          clang::ast_matchers::fieldDecl(
-              clang::ast_matchers::hasType(
-                  clang::ast_matchers::qualType(clang::ast_matchers::pointsTo(
-                      clang::ast_matchers::hasUnqualifiedDesugaredType(
-                          clang::ast_matchers::recordType(
-                              clang::ast_matchers::hasDeclaration(
-                                  clang::ast_matchers::cxxRecordDecl(
-                                      clang::ast_matchers::hasName(
-                                          "sycl::queue")))))))))
-              .bind("fielddecl-3")),
-      &vdr_callback);
-  matchers.addMatcher(
-      clang::ast_matchers::traverse(
-          clang::TK_IgnoreUnlessSpelledInSource,
-          clang::ast_matchers::functionDecl(
-              clang::ast_matchers::returns(
-                  clang::ast_matchers::qualType(clang::ast_matchers::anyOf(
+    matchers.addMatcher(
+        clang::ast_matchers::traverse(
+            clang::TK_IgnoreUnlessSpelledInSource,
+            clang::ast_matchers::fieldDecl(
+                clang::ast_matchers::hasType(
+                    clang::ast_matchers::qualType(clang::ast_matchers::pointsTo(
+                        clang::ast_matchers::hasUnqualifiedDesugaredType(
+                            clang::ast_matchers::recordType(
+                                clang::ast_matchers::hasDeclaration(
+                                    clang::ast_matchers::cxxRecordDecl(
+                                        clang::ast_matchers::hasName(
+                                            "sycl::queue")))))))))
+                .bind("fielddecl-3")),
+        &vdr_callback);
+    matchers.addMatcher(
+        clang::ast_matchers::traverse(
+            clang::TK_IgnoreUnlessSpelledInSource,
+            clang::ast_matchers::functionDecl(
+                clang::ast_matchers::returns(
+                    clang::ast_matchers::qualType(clang::ast_matchers::anyOf(
 
-                      clang::ast_matchers::hasUnqualifiedDesugaredType(
-                          clang::ast_matchers::recordType(
-                              clang::ast_matchers::hasDeclaration(
-                                  clang::ast_matchers::cxxRecordDecl(
-                                      clang::ast_matchers::hasName(
-                                          "sycl::queue"))))),
+                        clang::ast_matchers::hasUnqualifiedDesugaredType(
+                            clang::ast_matchers::recordType(
+                                clang::ast_matchers::hasDeclaration(
+                                    clang::ast_matchers::cxxRecordDecl(
+                                        clang::ast_matchers::hasName(
+                                            "sycl::queue"))))),
 
-                      clang::ast_matchers::references(
-                          clang::ast_matchers::hasUnqualifiedDesugaredType(
-                              clang::ast_matchers::recordType(
-                                  clang::ast_matchers::hasDeclaration(
-                                      clang::ast_matchers::cxxRecordDecl(
-                                          clang::ast_matchers::hasName(
-                                              "sycl::queue"))))))))))
-              .bind("vardecl-5")),
-      &vdr_callback);
+                        clang::ast_matchers::references(
+                            clang::ast_matchers::hasUnqualifiedDesugaredType(
+                                clang::ast_matchers::recordType(
+                                    clang::ast_matchers::hasDeclaration(
+                                        clang::ast_matchers::cxxRecordDecl(
+                                            clang::ast_matchers::hasName(
+                                                "sycl::queue"))))))))))
+                .bind("vardecl-5")),
+        &vdr_callback);
 
-  matchers.addMatcher(
-      clang::ast_matchers::cxxConstructExpr(
-          clang::ast_matchers::hasDeclaration(
-              clang::ast_matchers::cxxConstructorDecl(
-                  clang::ast_matchers::isCopyConstructor(),
-                  clang::ast_matchers::ofClass(
-                      clang::ast_matchers::cxxRecordDecl(
-                          clang::ast_matchers::hasName("sycl::queue"))))))
-          .bind("queue-copy-construct"),
-      &vdr_callback);
+    matchers.addMatcher(
+        clang::ast_matchers::cxxConstructExpr(
+            clang::ast_matchers::hasDeclaration(
+                clang::ast_matchers::cxxConstructorDecl(
+                    clang::ast_matchers::isCopyConstructor(),
+                    clang::ast_matchers::ofClass(
+                        clang::ast_matchers::cxxRecordDecl(
+                            clang::ast_matchers::hasName("sycl::queue"))))))
+            .bind("queue-copy-construct"),
+        &vdr_callback);
 
-  matchers.addMatcher(
-      clang::ast_matchers::traverse(
-          clang::TK_IgnoreUnlessSpelledInSource,
-          clang::ast_matchers::varDecl(
-              clang::ast_matchers::hasType(
-                  clang::ast_matchers::qualType(clang::ast_matchers::pointsTo(
-                      clang::ast_matchers::hasUnqualifiedDesugaredType(
-                          clang::ast_matchers::recordType(
-                              clang::ast_matchers::hasDeclaration(
-                                  clang::ast_matchers::cxxRecordDecl(
-                                      clang::ast_matchers::hasName(
-                                          "sycl::queue")))))))))
-              .bind("vardecl-6")),
-      &vdr_callback);
+    matchers.addMatcher(
+        clang::ast_matchers::traverse(
+            clang::TK_IgnoreUnlessSpelledInSource,
+            clang::ast_matchers::varDecl(
+                clang::ast_matchers::hasType(
+                    clang::ast_matchers::qualType(clang::ast_matchers::pointsTo(
+                        clang::ast_matchers::hasUnqualifiedDesugaredType(
+                            clang::ast_matchers::recordType(
+                                clang::ast_matchers::hasDeclaration(
+                                    clang::ast_matchers::cxxRecordDecl(
+                                        clang::ast_matchers::hasName(
+                                            "sycl::queue")))))))))
+                .bind("vardecl-6")),
+        &vdr_callback);
 
-  matchers.addMatcher(
-      clang::ast_matchers::traverse(
-          clang::TK_IgnoreUnlessSpelledInSource,
-          clang::ast_matchers::cxxNewExpr().bind("new-queue")),
-      &vdr_callback);
-
+    matchers.addMatcher(
+        clang::ast_matchers::traverse(
+            clang::TK_IgnoreUnlessSpelledInSource,
+            clang::ast_matchers::cxxNewExpr().bind("new-queue")),
+        &vdr_callback);
   }
 
   matchers.addMatcher(
@@ -208,11 +208,11 @@ ParaSConsumer::ParaSConsumer(clang::Rewriter &r,
           .bind("paras-kernel-call"),
       &lambda_callback);
 
-  matchers.addMatcher(
-      functionDecl(isDefinition(), hasAttr(clang::attr::CUDADevice),
-                   unless(isImplicit()))
-          .bind("paras-device-function"),
-      &lambda_callback);
+  matchers.addMatcher(functionDecl(isDefinition(),
+                                   hasAttr(clang::attr::CUDADevice),
+                                   unless(isImplicit()))
+                          .bind("paras-device-function"),
+                      &lambda_callback);
 }
 
 namespace {
@@ -271,7 +271,7 @@ private:
   llvm::DenseSet<const clang::FunctionDecl *> done;
 };
 
-}
+} // namespace
 
 void ParaSConsumer::HandleTranslationUnit(clang::ASTContext &context) {
   matchers.matchAST(context);

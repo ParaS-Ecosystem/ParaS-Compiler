@@ -26,8 +26,10 @@
 
 namespace sycl {
 
-template <typename ElementType, access::decorated IsDecorated = access::decorated::legacy>
-using constant_ptr = multi_ptr<ElementType, access::address_space::constant_space, IsDecorated>;
+template <typename ElementType,
+          access::decorated IsDecorated = access::decorated::legacy>
+using constant_ptr =
+    multi_ptr<ElementType, access::address_space::constant_space, IsDecorated>;
 
 }
 

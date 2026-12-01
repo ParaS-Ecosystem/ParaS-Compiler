@@ -24,5 +24,4 @@
 #include "context.hpp"
 #include "usm_alloc.hpp"
 
-
 #endif

@@ -69,7 +69,7 @@ static std::string absoluteNormalized(const std::string &p) {
   llvm::SmallString<256> s(p);
   if (llvm::sys::fs::make_absolute(s))
     return "";
-  llvm::sys::path::remove_dots(s,  true);
+  llvm::sys::path::remove_dots(s, true);
   return std::string(s.str());
 }
 std::map<std::string, std::string> ppToOriginalSource;
@@ -256,8 +256,8 @@ private:
       ArgRefs.emplace_back(s);
 
     ExitCode = llvm::sys::ExecuteAndWait(
-        Program, llvm::ArrayRef<llvm::StringRef>(ArgRefs), std::nullopt,
-         {}, 0, 0);
+        Program, llvm::ArrayRef<llvm::StringRef>(ArgRefs), std::nullopt, {}, 0,
+        0);
 
     if (ExitCode != 0) {
       llvm::errs() << Program << " returned non-zero exit code: " << ExitCode
@@ -540,7 +540,8 @@ std::vector<std::vector<std::string>> parseCommandLineArgs(int argc,
     if (absSource.empty())
       continue;
 
-    std::string sourceDir = std::string(llvm::sys::path::parent_path(absSource));
+    std::string sourceDir =
+        std::string(llvm::sys::path::parent_path(absSource));
     if (!sourceDir.empty() &&
         std::find(originalSourceDirs.begin(), originalSourceDirs.end(),
                   sourceDir) == originalSourceDirs.end()) {
@@ -749,8 +750,9 @@ int main(int argc, const char **argv) {
         return 1;
       }
       std::string original = absoluteNormalized(arg);
-      sourceForTransformed.emplace_back(transformedSourceFiles[transformedIndex],
-                                        original.empty() ? arg : original);
+      sourceForTransformed.emplace_back(
+          transformedSourceFiles[transformedIndex],
+          original.empty() ? arg : original);
       finalCommand.push_back(transformedSourceFiles[transformedIndex++]);
     } else {
       finalCommand.push_back(arg);

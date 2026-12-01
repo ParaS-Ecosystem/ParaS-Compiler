@@ -33,11 +33,10 @@
 template <typename Func>
 void threadpool::execute_2D(const sycl::range<2> &r, Func f) {
   const size_t C = r[1];
-  paras_host_detail::host_parallel_chunks(
-      r[0] * C, [&](std::size_t start, std::size_t end) {
-        for (std::size_t idx = start; idx < end; idx++)
-          sycl::detail::invoke_range_kernel<2>(
-              f, sycl::id<2>(idx / C, idx % C), r);
-      });
+  paras_host_detail::host_parallel_chunks(r[0] * C, [&](std::size_t start,
+                                                        std::size_t end) {
+    for (std::size_t idx = start; idx < end; idx++)
+      sycl::detail::invoke_range_kernel<2>(f, sycl::id<2>(idx / C, idx % C), r);
+  });
 }
 #endif

@@ -33,37 +33,41 @@
 namespace paras_host_detail {
 
 template <int D>
-inline sycl::id<D> delinearize(std::size_t lin, const sycl::range<D>& r) {
-    sycl::id<D> out;
-    for (int d = D - 1; d >= 0; --d) {
-        out[d] = lin % r[d];
-        lin /= r[d];
-    }
-    return out;
+inline sycl::id<D> delinearize(std::size_t lin, const sycl::range<D> &r) {
+  sycl::id<D> out;
+  for (int d = D - 1; d >= 0; --d) {
+    out[d] = lin % r[d];
+    lin /= r[d];
+  }
+  return out;
 }
 
 template <int D, typename Func>
-void execute_nd_range(const sycl::nd_range<D>& r, Func& f) {
-    paras_detail::validate_nd_range(r);
+void execute_nd_range(const sycl::nd_range<D> &r, Func &f) {
+  paras_detail::validate_nd_range(r);
 
-    const sycl::range<D> GR  = r.get_global_range();
-    const sycl::range<D> LR  = r.get_local_range();
-    const sycl::range<D> GRR = r.get_group_range();
+  const sycl::range<D> GR = r.get_global_range();
+  const sycl::range<D> LR = r.get_local_range();
+  const sycl::range<D> GRR = r.get_group_range();
 
-    std::size_t num_groups = 1, local_size = 1;
-    for (int d = 0; d < D; ++d) { num_groups *= GRR[d]; local_size *= LR[d]; }
+  std::size_t num_groups = 1, local_size = 1;
+  for (int d = 0; d < D; ++d) {
+    num_groups *= GRR[d];
+    local_size *= LR[d];
+  }
 
-    run_work_groups(num_groups, local_size,
-        [&](std::size_t group_lin, std::size_t local_lin) {
-            const sycl::id<D> grp = delinearize<D>(group_lin, GRR);
-            const sycl::id<D> lid = delinearize<D>(local_lin, LR);
-            sycl::id<D> gid;
-            for (int d = 0; d < D; ++d) gid[d] = grp[d] * LR[d] + lid[d];
-            sycl::nd_item<D> item(gid, lid, grp, GR, LR, GRR);
-            sycl::detail::invoke_with_kh(f, item);
-        });
+  run_work_groups(num_groups, local_size,
+                  [&](std::size_t group_lin, std::size_t local_lin) {
+                    const sycl::id<D> grp = delinearize<D>(group_lin, GRR);
+                    const sycl::id<D> lid = delinearize<D>(local_lin, LR);
+                    sycl::id<D> gid;
+                    for (int d = 0; d < D; ++d)
+                      gid[d] = grp[d] * LR[d] + lid[d];
+                    sycl::nd_item<D> item(gid, lid, grp, GR, LR, GRR);
+                    sycl::detail::invoke_with_kh(f, item);
+                  });
 }
 
-}
+} // namespace paras_host_detail
 
 #endif

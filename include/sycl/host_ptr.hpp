@@ -25,8 +25,7 @@
 
 namespace sycl {
 
-template <typename ElementType>
-using host_ptr = ElementType*;
+template <typename ElementType> using host_ptr = ElementType *;
 
 }
 

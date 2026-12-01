@@ -32,55 +32,69 @@ namespace sycl {
 
 template <typename T>
 T *malloc_shared(size_t n, const queue &q, const property_list &) {
-  return static_cast<T *>(detail::usm_raw_alloc(usm::alloc::shared, n * sizeof(T), alignof(T), q.get_device()));
+  return static_cast<T *>(detail::usm_raw_alloc(
+      usm::alloc::shared, n * sizeof(T), alignof(T), q.get_device()));
 }
 template <typename T>
 T *malloc_host(size_t n, const queue &q, const property_list &) {
-  return static_cast<T *>(detail::usm_raw_alloc(usm::alloc::host, n * sizeof(T), alignof(T), q.get_device()));
+  return static_cast<T *>(detail::usm_raw_alloc(usm::alloc::host, n * sizeof(T),
+                                                alignof(T), q.get_device()));
 }
 template <typename T>
 T *malloc_device(size_t n, const queue &q, const property_list &) {
-  return static_cast<T *>(detail::usm_raw_alloc(usm::alloc::device, n * sizeof(T), alignof(T), q.get_device()));
+  return static_cast<T *>(detail::usm_raw_alloc(
+      usm::alloc::device, n * sizeof(T), alignof(T), q.get_device()));
 }
-inline void *malloc_shared(size_t bytes, const queue &q, const property_list & = {}) {
+inline void *malloc_shared(size_t bytes, const queue &q,
+                           const property_list & = {}) {
   return detail::usm_raw_alloc(usm::alloc::shared, bytes, 0, q.get_device());
 }
-inline void *malloc_host(size_t bytes, const queue &q, const property_list & = {}) {
+inline void *malloc_host(size_t bytes, const queue &q,
+                         const property_list & = {}) {
   return detail::usm_raw_alloc(usm::alloc::host, bytes, 0, q.get_device());
 }
-inline void *malloc_device(size_t bytes, const queue &q, const property_list & = {}) {
+inline void *malloc_device(size_t bytes, const queue &q,
+                           const property_list & = {}) {
   return detail::usm_raw_alloc(usm::alloc::device, bytes, 0, q.get_device());
 }
-inline void *aligned_alloc_shared(size_t al, size_t bytes, const queue &q, const property_list & = {}) {
+inline void *aligned_alloc_shared(size_t al, size_t bytes, const queue &q,
+                                  const property_list & = {}) {
   return detail::usm_raw_alloc(usm::alloc::shared, bytes, al, q.get_device());
 }
-inline void *aligned_alloc_host(size_t al, size_t bytes, const queue &q, const property_list & = {}) {
+inline void *aligned_alloc_host(size_t al, size_t bytes, const queue &q,
+                                const property_list & = {}) {
   return detail::usm_raw_alloc(usm::alloc::host, bytes, al, q.get_device());
 }
-inline void *aligned_alloc_device(size_t al, size_t bytes, const queue &q, const property_list & = {}) {
+inline void *aligned_alloc_device(size_t al, size_t bytes, const queue &q,
+                                  const property_list & = {}) {
   return detail::usm_raw_alloc(usm::alloc::device, bytes, al, q.get_device());
 }
-inline void *malloc(size_t bytes, const queue &q, usm::alloc kind, const property_list & = {}) {
+inline void *malloc(size_t bytes, const queue &q, usm::alloc kind,
+                    const property_list & = {}) {
   return detail::usm_raw_alloc(kind, bytes, 0, q.get_device());
 }
-inline void *aligned_alloc(size_t al, size_t bytes, const queue &q, usm::alloc kind,
-                           const property_list & = {}) {
+inline void *aligned_alloc(size_t al, size_t bytes, const queue &q,
+                           usm::alloc kind, const property_list & = {}) {
   return detail::usm_raw_alloc(kind, bytes, al, q.get_device());
 }
 template <typename T>
-T *aligned_alloc_shared(size_t al, size_t n, const queue &q, const property_list &p = {}) {
+T *aligned_alloc_shared(size_t al, size_t n, const queue &q,
+                        const property_list &p = {}) {
   return static_cast<T *>(aligned_alloc_shared(al, n * sizeof(T), q, p));
 }
 template <typename T>
-T *aligned_alloc_host(size_t al, size_t n, const queue &q, const property_list &p = {}) {
+T *aligned_alloc_host(size_t al, size_t n, const queue &q,
+                      const property_list &p = {}) {
   return static_cast<T *>(aligned_alloc_host(al, n * sizeof(T), q, p));
 }
 template <typename T>
-T *aligned_alloc_device(size_t al, size_t n, const queue &q, const property_list &p = {}) {
+T *aligned_alloc_device(size_t al, size_t n, const queue &q,
+                        const property_list &p = {}) {
   return static_cast<T *>(aligned_alloc_device(al, n * sizeof(T), q, p));
 }
 template <typename T>
-T *malloc(size_t n, const queue &q, usm::alloc kind, const property_list &p = {}) {
+T *malloc(size_t n, const queue &q, usm::alloc kind,
+          const property_list &p = {}) {
   return static_cast<T *>(aligned_alloc(alignof(T), n * sizeof(T), q, kind, p));
 }
 template <typename T>
@@ -117,8 +131,7 @@ inline event queue::memset(void *ptr, int value, size_t numBytes) {
 }
 #endif
 
-template <typename T>
-event queue::copy(const T *src, T *dest, size_t count) {
+template <typename T> event queue::copy(const T *src, T *dest, size_t count) {
   return memcpy(dest, src, count * sizeof(T));
 }
 
@@ -152,7 +165,8 @@ public:
 
   T *allocate(std::size_t count) {
     const std::size_t al = Alignment > alignof(T) ? Alignment : alignof(T);
-    T *p = static_cast<T *>(detail::usm_raw_alloc(AllocKind, count * sizeof(T), al, dev_));
+    T *p = static_cast<T *>(
+        detail::usm_raw_alloc(AllocKind, count * sizeof(T), al, dev_));
     if (p == nullptr && count != 0)
       throw exception(make_error_code(errc::memory_allocation),
                       "usm_allocator: allocation failed");
@@ -164,11 +178,14 @@ public:
   }
 
   template <class U, usm::alloc K2, std::size_t A2>
-  friend bool operator==(const usm_allocator &a, const usm_allocator<U, K2, A2> &b) {
-    return AllocKind == K2 && Alignment == A2 && a.ctx_ == b.ctx_ && a.dev_ == b.dev_;
+  friend bool operator==(const usm_allocator &a,
+                         const usm_allocator<U, K2, A2> &b) {
+    return AllocKind == K2 && Alignment == A2 && a.ctx_ == b.ctx_ &&
+           a.dev_ == b.dev_;
   }
   template <class U, usm::alloc K2, std::size_t A2>
-  friend bool operator!=(const usm_allocator &a, const usm_allocator<U, K2, A2> &b) {
+  friend bool operator!=(const usm_allocator &a,
+                         const usm_allocator<U, K2, A2> &b) {
     return !(a == b);
   }
 
@@ -179,6 +196,6 @@ private:
   property_list props_;
 };
 
-}
+} // namespace sycl
 
 #endif

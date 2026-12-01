@@ -66,8 +66,7 @@ void VarDeclReplacer::run(
     if (!replaceRange.isValid())
       return;
 
-    rewriter.ReplaceText(replaceRange,
-                         backendThreadpoolName(bkend_target));
+    rewriter.ReplaceText(replaceRange, backendThreadpoolName(bkend_target));
     return;
   }
 

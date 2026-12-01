@@ -57,6 +57,6 @@ private:
   T *storage_ = nullptr;
 };
 
-}
+} // namespace sycl
 
 #endif

@@ -87,12 +87,15 @@ template <typename... Ps> struct kp_apply<kp_list<Ps...>> {
 template <typename F, typename = void> struct kernel_props_of {
   static kernel_props get() { return {}; }
 };
-template <typename F, typename = void> struct has_paras_inner : std::false_type {};
+template <typename F, typename = void>
+struct has_paras_inner : std::false_type {};
 template <typename F>
-struct has_paras_inner<F, std::void_t<typename F::paras_inner>> : std::true_type {};
+struct has_paras_inner<F, std::void_t<typename F::paras_inner>>
+    : std::true_type {};
 template <typename F>
-struct kernel_props_of<F, std::enable_if_t<!has_paras_inner<F>::value,
-                                           std::void_t<typename F::paras_kernel_props>>> {
+struct kernel_props_of<
+    F, std::enable_if_t<!has_paras_inner<F>::value,
+                        std::void_t<typename F::paras_kernel_props>>> {
   static kernel_props get() {
     kernel_props p;
     kp_apply<typename F::paras_kernel_props>::to(p);
@@ -185,7 +188,8 @@ inline bool paras_add_kernel_aspects(std::initializer_list<aspect> as) {
 }
 
 template <typename KernelName>
-inline bool paras_add_kernel_spec_uses(std::initializer_list<const void *> ids) {
+inline bool
+paras_add_kernel_spec_uses(std::initializer_list<const void *> ids) {
   auto &r = kernel_registry_instance();
   std::lock_guard<std::mutex> lock(r.m);
   const void *key = &type_key<KernelName>::value;
@@ -220,10 +224,10 @@ using kernel_key_t =
     std::conditional_t<std::is_void_v<KernelName>, Func, KernelName>;
 
 template <typename KernelName, typename Func> struct kernel_registrar {
-  static inline const kernel_info *const info = register_kernel(
-      &type_key<kernel_key_t<KernelName, Func>>::value,
-      type_name<kernel_key_t<KernelName, Func>>(),
-      kernel_props_of<Func>::get());
+  static inline const kernel_info *const info =
+      register_kernel(&type_key<kernel_key_t<KernelName, Func>>::value,
+                      type_name<kernel_key_t<KernelName, Func>>(),
+                      kernel_props_of<Func>::get());
 };
 
 template <typename KernelName, typename Func>
@@ -248,8 +252,12 @@ inline kernel_with_props<Props, F> with_kernel_props(F f) {
   return {std::move(f)};
 }
 
-template <typename Sig> struct kp_from_signature { using type = void; };
-template <typename P> struct kp_from_signature<void(P)> { using type = P; };
+template <typename Sig> struct kp_from_signature {
+  using type = void;
+};
+template <typename P> struct kp_from_signature<void(P)> {
+  using type = P;
+};
 template <typename Sig, typename F> inline auto with_kernel_props_fn(F f) {
   using P = typename kp_from_signature<Sig>::type;
   if constexpr (std::is_void_v<P>)
@@ -260,7 +268,7 @@ template <typename Sig, typename F> inline auto with_kernel_props_fn(F f) {
 
 struct bundle_impl;
 
-}
-}
+} // namespace detail
+} // namespace sycl
 
 #endif

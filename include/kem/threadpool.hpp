@@ -48,7 +48,6 @@ class threadpool {
 public:
   using paras_pool_tag = void;
 
-
   void paras_set_async_handler(const sycl::async_handler &h) {
     if (h)
       async_ = std::make_shared<sycl::async_handler>(h);
@@ -64,11 +63,15 @@ public:
   void throw_asynchronous() { pending_->report_all(); }
 
   const void *paras_identity() const { return submit_mutex_.get(); }
-  std::shared_ptr<const void> paras_identity_ptr() const { return submit_mutex_; }
+  std::shared_ptr<const void> paras_identity_ptr() const {
+    return submit_mutex_;
+  }
   friend bool operator==(const threadpool &a, const threadpool &b) {
     return a.paras_identity() == b.paras_identity();
   }
-  friend bool operator!=(const threadpool &a, const threadpool &b) { return !(a == b); }
+  friend bool operator!=(const threadpool &a, const threadpool &b) {
+    return !(a == b);
+  }
   bool is_in_order() const { return props_.has_in_order(); }
   template <typename AccT> sycl::event update_host(AccT acc) {
     sycl::detail::paras_update_host(acc);
@@ -77,7 +80,8 @@ public:
 
   template <typename SrcT, typename DestT>
   auto copy(SrcT src, DestT dest)
-      -> decltype(std::declval<sycl::handler &>().copy(src, dest), sycl::event{}) {
+      -> decltype(std::declval<sycl::handler &>().copy(src, dest),
+                  sycl::event{}) {
     sycl::handler cgh(*this);
     cgh.copy(src, dest);
     return sycl::event{};
@@ -92,24 +96,36 @@ public:
 
   sycl::event prefetch(const void *, size_t) { return sycl::event{}; }
   sycl::event mem_advise(const void *, size_t, int) { return sycl::event{}; }
-  sycl::event prefetch(const void *p, size_t n, sycl::event dep) { dep.wait(); return prefetch(p, n); }
-  sycl::event prefetch(const void *p, size_t n, const std::vector<sycl::event> &deps) {
-    for (auto &e : deps) e.wait();
+  sycl::event prefetch(const void *p, size_t n, sycl::event dep) {
+    dep.wait();
     return prefetch(p, n);
   }
-  sycl::event mem_advise(const void *p, size_t n, int a, sycl::event dep) { dep.wait(); return mem_advise(p, n, a); }
-  sycl::event mem_advise(const void *p, size_t n, int a, const std::vector<sycl::event> &deps) {
-    for (auto &e : deps) e.wait();
+  sycl::event prefetch(const void *p, size_t n,
+                       const std::vector<sycl::event> &deps) {
+    for (auto &e : deps)
+      e.wait();
+    return prefetch(p, n);
+  }
+  sycl::event mem_advise(const void *p, size_t n, int a, sycl::event dep) {
+    dep.wait();
     return mem_advise(p, n, a);
   }
-  template <typename CGF, typename SecondaryQ> sycl::event submit(CGF cgf, SecondaryQ &) { return submit(cgf); }
+  sycl::event mem_advise(const void *p, size_t n, int a,
+                         const std::vector<sycl::event> &deps) {
+    for (auto &e : deps)
+      e.wait();
+    return mem_advise(p, n, a);
+  }
+  template <typename CGF, typename SecondaryQ>
+  sycl::event submit(CGF cgf, SecondaryQ &) {
+    return submit(cgf);
+  }
   template <typename Param> typename Param::return_type get_info() const {
     if constexpr (std::is_same_v<typename Param::return_type, sycl::context>)
       return get_context();
     else
       return get_device();
   }
-
 
   template <typename PropT> bool has_property() const noexcept {
     return props_.template has_property<PropT>();
@@ -147,29 +163,39 @@ public:
   }
 
   explicit threadpool(const sycl::async_handler &paras_ah,
-                 const sycl::property_list &props = {})
-      : threadpool(sycl::default_selector_v, props) { paras_set_async_handler(paras_ah); }
-  explicit threadpool(const sycl::device &dev, const sycl::async_handler &paras_ah,
-                 const sycl::property_list &props = {})
-      : threadpool(dev, props) { paras_set_async_handler(paras_ah); }
+                      const sycl::property_list &props = {})
+      : threadpool(sycl::default_selector_v, props) {
+    paras_set_async_handler(paras_ah);
+  }
+  explicit threadpool(const sycl::device &dev,
+                      const sycl::async_handler &paras_ah,
+                      const sycl::property_list &props = {})
+      : threadpool(dev, props) {
+    paras_set_async_handler(paras_ah);
+  }
   explicit threadpool(const sycl::context &ctx, const sycl::device &dev,
-                 const sycl::async_handler &paras_ah,
-                 const sycl::property_list &props = {})
-      : threadpool(ctx, dev, props) { paras_set_async_handler(paras_ah); }
+                      const sycl::async_handler &paras_ah,
+                      const sycl::property_list &props = {})
+      : threadpool(ctx, dev, props) {
+    paras_set_async_handler(paras_ah);
+  }
   template <typename Selector,
-              typename = std::enable_if_t<std::is_invocable_r_v<
-                  int, const Selector &, const sycl::device &>>>
+            typename = std::enable_if_t<std::is_invocable_r_v<
+                int, const Selector &, const sycl::device &>>>
   explicit threadpool(const sycl::context &ctx, const Selector &selector,
-                 const sycl::property_list &props = {})
-      : threadpool(ctx, ::paras_extension::select_device_with_selector(selector),
-              props) {}
+                      const sycl::property_list &props = {})
+      : threadpool(ctx,
+                   ::paras_extension::select_device_with_selector(selector),
+                   props) {}
   template <typename Selector,
-              typename = std::enable_if_t<std::is_invocable_r_v<
-                  int, const Selector &, const sycl::device &>>>
+            typename = std::enable_if_t<std::is_invocable_r_v<
+                int, const Selector &, const sycl::device &>>>
   explicit threadpool(const sycl::context &ctx, const Selector &selector,
-                 const sycl::async_handler &paras_ah,
-                 const sycl::property_list &props = {})
-      : threadpool(ctx, selector, props) { paras_set_async_handler(paras_ah); }
+                      const sycl::async_handler &paras_ah,
+                      const sycl::property_list &props = {})
+      : threadpool(ctx, selector, props) {
+    paras_set_async_handler(paras_ah);
+  }
 
   explicit threadpool(const sycl::device &dev,
                       const sycl::property_list &props = {})
@@ -180,7 +206,9 @@ public:
                 int, const Selector &, const sycl::device &>>>
   threadpool(const Selector &selector, const sycl::async_handler &paras_ah,
              const sycl::property_list &props = {})
-      : threadpool(selector, props) { paras_set_async_handler(paras_ah); }
+      : threadpool(selector, props) {
+    paras_set_async_handler(paras_ah);
+  }
 
   template <typename Q,
             typename = std::enable_if_t<std::is_same_v<Q, sycl::queue>>>
@@ -232,8 +260,9 @@ public:
 
   template <typename KernelName = void, typename Func>
   sycl::event single_task(Func f) {
-    sycl::detail::note_and_check_kernel<
-        KernelName, sycl::detail::single_task_kernel<Func>>(get_device());
+    sycl::detail::note_and_check_kernel<KernelName,
+                                        sycl::detail::single_task_kernel<Func>>(
+        get_device());
     execute_1D(sycl::range<1>(1), sycl::detail::single_task_kernel<Func>{f});
     return sycl::event{};
   }
@@ -277,16 +306,19 @@ public:
     return sycl::event{};
   }
 
-  template <typename KernelName = void, int dim, typename First, typename... Rest,
+  template <typename KernelName = void, int dim, typename First,
+            typename... Rest,
             typename = std::enable_if_t<sycl::detail::is_reduction_v<First>>>
   sycl::event parallel_for(sycl::range<dim> r, First &&first, Rest &&...rest) {
     return submit([&](sycl::handler &cgh) {
       cgh.template parallel_for<KernelName>(r, first, rest...);
     });
   }
-  template <typename KernelName = void, int dim, typename First, typename... Rest,
+  template <typename KernelName = void, int dim, typename First,
+            typename... Rest,
             typename = std::enable_if_t<sycl::detail::is_reduction_v<First>>>
-  sycl::event parallel_for(const sycl::nd_range<dim> &r, First &&first, Rest &&...rest) {
+  sycl::event parallel_for(const sycl::nd_range<dim> &r, First &&first,
+                           Rest &&...rest) {
     return submit([&](sycl::handler &cgh) {
       cgh.template parallel_for<KernelName>(r, first, rest...);
     });
@@ -299,7 +331,8 @@ public:
   template <typename KernelName = void, typename Func, int dim>
   sycl::event parallel_for(sycl::range<dim> r,
                            const std::vector<sycl::event> &deps, Func f) {
-    for (auto &e : deps) e.wait();
+    for (auto &e : deps)
+      e.wait();
     return parallel_for<KernelName>(r, f);
   }
   template <typename KernelName = void, typename Func, int dim>
@@ -311,7 +344,8 @@ public:
   template <typename KernelName = void, typename Func, int dim>
   sycl::event parallel_for(const sycl::nd_range<dim> &r,
                            const std::vector<sycl::event> &deps, Func f) {
-    for (auto &e : deps) e.wait();
+    for (auto &e : deps)
+      e.wait();
     return parallel_for<KernelName>(r, f);
   }
 
@@ -343,7 +377,8 @@ public:
   }
   sycl::event memcpy(void *dest, const void *src, size_t numBytes,
                      const std::vector<sycl::event> &deps) {
-    for (auto &e : deps) e.wait();
+    for (auto &e : deps)
+      e.wait();
     return memcpy(dest, src, numBytes);
   }
   sycl::event memset(void *ptr, int value, size_t numBytes, sycl::event dep) {
@@ -352,7 +387,8 @@ public:
   }
   sycl::event memset(void *ptr, int value, size_t numBytes,
                      const std::vector<sycl::event> &deps) {
-    for (auto &e : deps) e.wait();
+    for (auto &e : deps)
+      e.wait();
     return memset(ptr, value, numBytes);
   }
   template <typename T>
@@ -363,7 +399,8 @@ public:
   template <typename T>
   sycl::event copy(const T *src, T *dest, size_t count,
                    const std::vector<sycl::event> &deps) {
-    for (auto &e : deps) e.wait();
+    for (auto &e : deps)
+      e.wait();
     return copy(src, dest, count);
   }
   template <typename T>
@@ -374,7 +411,8 @@ public:
   template <typename T>
   sycl::event fill(void *ptr, const T &pattern, size_t count,
                    const std::vector<sycl::event> &deps) {
-    for (auto &e : deps) e.wait();
+    for (auto &e : deps)
+      e.wait();
     return fill(ptr, pattern, count);
   }
 
@@ -471,13 +509,16 @@ inline void handler::memset(void *ptr, int value, size_t num_bytes) {
 namespace sycl {
 
 template <typename T> T *malloc_shared(size_t n, const threadpool &q) {
-  return static_cast<T *>(detail::usm_raw_alloc(usm::alloc::shared, n * sizeof(T), alignof(T), q.get_device()));
+  return static_cast<T *>(detail::usm_raw_alloc(
+      usm::alloc::shared, n * sizeof(T), alignof(T), q.get_device()));
 }
 template <typename T> T *malloc_host(size_t n, const threadpool &q) {
-  return static_cast<T *>(detail::usm_raw_alloc(usm::alloc::host, n * sizeof(T), alignof(T), q.get_device()));
+  return static_cast<T *>(detail::usm_raw_alloc(usm::alloc::host, n * sizeof(T),
+                                                alignof(T), q.get_device()));
 }
 template <typename T> T *malloc_device(size_t n, const threadpool &q) {
-  return static_cast<T *>(detail::usm_raw_alloc(usm::alloc::device, n * sizeof(T), alignof(T), q.get_device()));
+  return static_cast<T *>(detail::usm_raw_alloc(
+      usm::alloc::device, n * sizeof(T), alignof(T), q.get_device()));
 }
 inline void free(void *ptr, const threadpool &) {
   if (!detail::usm_raw_free(ptr))
@@ -491,7 +532,7 @@ template <> struct hash<threadpool> {
     return std::hash<const void *>()(q.paras_identity());
   }
 };
-}
+} // namespace std
 
 #include "kem/usm_queue_impl.hpp"
 #include "kem/reduction_impl.hpp"

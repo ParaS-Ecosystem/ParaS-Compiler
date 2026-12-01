@@ -54,7 +54,7 @@ enum class errc {
 
 namespace std {
 template <> struct is_error_code_enum<sycl::errc> : public std::true_type {};
-}
+} // namespace std
 
 namespace sycl {
 
@@ -67,26 +67,41 @@ public:
   const char *name() const noexcept override { return "sycl"; }
   std::string message(int ev) const override {
     switch (static_cast<errc>(ev)) {
-    case errc::success: return "success";
-    case errc::runtime: return "runtime error";
-    case errc::kernel: return "kernel error";
-    case errc::accessor: return "accessor error";
-    case errc::nd_range: return "invalid nd_range";
-    case errc::event: return "event error";
-    case errc::kernel_argument: return "invalid kernel argument";
-    case errc::build: return "build error";
-    case errc::invalid: return "invalid";
-    case errc::memory_allocation: return "memory allocation failed";
-    case errc::platform: return "platform error";
-    case errc::profiling: return "profiling error";
-    case errc::feature_not_supported: return "feature not supported";
-    case errc::kernel_not_supported: return "kernel not supported";
-    case errc::backend_mismatch: return "backend mismatch";
+    case errc::success:
+      return "success";
+    case errc::runtime:
+      return "runtime error";
+    case errc::kernel:
+      return "kernel error";
+    case errc::accessor:
+      return "accessor error";
+    case errc::nd_range:
+      return "invalid nd_range";
+    case errc::event:
+      return "event error";
+    case errc::kernel_argument:
+      return "invalid kernel argument";
+    case errc::build:
+      return "build error";
+    case errc::invalid:
+      return "invalid";
+    case errc::memory_allocation:
+      return "memory allocation failed";
+    case errc::platform:
+      return "platform error";
+    case errc::profiling:
+      return "profiling error";
+    case errc::feature_not_supported:
+      return "feature not supported";
+    case errc::kernel_not_supported:
+      return "kernel not supported";
+    case errc::backend_mismatch:
+      return "backend mismatch";
     }
     return "unknown sycl error";
   }
 };
-}
+} // namespace detail
 
 inline const std::error_category &sycl_category() noexcept {
   static detail::sycl_category_impl instance;
@@ -117,13 +132,13 @@ public:
       : std::runtime_error(ec.message()), code_(ec) {}
   exception(int ev, const std::error_category &cat, const char *what_arg)
       : std::runtime_error(what_arg), code_(ev, cat) {}
-  exception(int ev, const std::error_category &cat,
-            const std::string &what_arg)
+  exception(int ev, const std::error_category &cat, const std::string &what_arg)
       : std::runtime_error(what_arg), code_(ev, cat) {}
   exception(int ev, const std::error_category &cat)
       : std::runtime_error(cat.message(ev)), code_(ev, cat) {}
 
-  exception(const context &ctx, std::error_code ec, const std::string &what_arg);
+  exception(const context &ctx, std::error_code ec,
+            const std::string &what_arg);
   exception(const context &ctx, std::error_code ec, const char *what_arg)
       : exception(ctx, ec, std::string(what_arg)) {}
   explicit exception(const context &ctx, std::error_code ec);

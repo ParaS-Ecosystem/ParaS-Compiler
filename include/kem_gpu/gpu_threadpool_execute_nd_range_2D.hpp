@@ -31,9 +31,11 @@
 #include <sycl/range.hpp>
 
 template <typename Func>
-__global__ void gpu_execute_nd_range_2D_kernel(
-    std::size_t zeroLocalBytes, std::size_t global0, std::size_t global1, sycl::range<2> globalRange,
-    sycl::range<2> localRange, sycl::range<2> groupRange, Func f) {
+__global__ void
+gpu_execute_nd_range_2D_kernel(std::size_t zeroLocalBytes, std::size_t global0,
+                               std::size_t global1, sycl::range<2> globalRange,
+                               sycl::range<2> localRange,
+                               sycl::range<2> groupRange, Func f) {
   extern __shared__ unsigned char paras_dynamic_shared_memory[];
   (void)paras_dynamic_shared_memory;
   paras_zero_local_memory(zeroLocalBytes);
@@ -93,11 +95,12 @@ void cuda_threadpool::gpu_execute_nd_range_2D(const sycl::nd_range<2> &r,
 
   (void)cudaGetLastError();
   gpu_execute_nd_range_2D_kernel<<<grid, block, sharedMemoryBytes, stream>>>(
-      paras_local_zero_bytes(sharedMemoryBytes), global0, global1, globalRange, localRange, launchedGroupRange, f);
+      paras_local_zero_bytes(sharedMemoryBytes), global0, global1, globalRange,
+      localRange, launchedGroupRange, f);
 
   paras_cuda_detail::check(cudaGetLastError(),
                            "2D nd_range kernel launch failed");
   paras_command_enqueued("2D nd_range kernel execution failed");
 }
 
-#endif		/** End of gpu_threadpool_execute_nd_range_2D >*/
+#endif /** End of gpu_threadpool_execute_nd_range_2D >*/

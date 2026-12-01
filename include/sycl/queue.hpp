@@ -48,7 +48,7 @@ auto adopt_gpu_state(std::shared_ptr<queue_gpu_state> &state, const Pool &pool,
 template <typename Pool>
 void adopt_gpu_state(std::shared_ptr<queue_gpu_state> &, const Pool &, long) {}
 
-}
+} // namespace detail
 
 class queue {
 public:
@@ -79,13 +79,19 @@ public:
   explicit queue(const device &dev, const property_list &props = {});
 
   explicit queue(const async_handler &paras_ah, const property_list &props = {})
-      : queue(props) { paras_set_async_handler(paras_ah); }
+      : queue(props) {
+    paras_set_async_handler(paras_ah);
+  }
   explicit queue(const device &dev, const async_handler &paras_ah,
                  const property_list &props = {})
-      : queue(dev, props) { paras_set_async_handler(paras_ah); }
-  explicit queue(const context &ctx, const device &dev, const async_handler &paras_ah,
-                 const property_list &props = {})
-      : queue(ctx, dev, props) { paras_set_async_handler(paras_ah); }
+      : queue(dev, props) {
+    paras_set_async_handler(paras_ah);
+  }
+  explicit queue(const context &ctx, const device &dev,
+                 const async_handler &paras_ah, const property_list &props = {})
+      : queue(ctx, dev, props) {
+    paras_set_async_handler(paras_ah);
+  }
 
   template <typename Selector,
             typename = std::enable_if_t<
@@ -98,7 +104,9 @@ public:
                 std::is_invocable_r_v<int, const Selector &, const device &>>>
   explicit queue(const Selector &selector, const async_handler &paras_ah,
                  const property_list &props = {})
-      : queue(selector, props) { paras_set_async_handler(paras_ah); }
+      : queue(selector, props) {
+    paras_set_async_handler(paras_ah);
+  }
   template <typename Selector,
             typename = std::enable_if_t<
                 std::is_invocable_r_v<int, const Selector &, const device &>>>
@@ -111,7 +119,9 @@ public:
                 std::is_invocable_r_v<int, const Selector &, const device &>>>
   explicit queue(const context &ctx, const Selector &selector,
                  const async_handler &paras_ah, const property_list &props = {})
-      : queue(ctx, selector, props) { paras_set_async_handler(paras_ah); }
+      : queue(ctx, selector, props) {
+    paras_set_async_handler(paras_ah);
+  }
 
   template <typename Pool, typename = typename Pool::paras_pool_tag>
   queue(const Pool &pool) : queue(pool.get_context(), pool.get_device()) {
@@ -145,8 +155,7 @@ public:
     return e;
   }
 
-  template <typename CGF>
-  event submit(CGF cgf, const property_list &propList) {
+  template <typename CGF> event submit(CGF cgf, const property_list &propList) {
     (void)propList;
     return submit(cgf);
   }
@@ -181,14 +190,16 @@ public:
         [&](handler &cgh) { cgh.template parallel_for<KernelName>(r, f); });
   }
 
-  template <typename KernelName = void, int dim, typename First, typename... Rest,
+  template <typename KernelName = void, int dim, typename First,
+            typename... Rest,
             typename = std::enable_if_t<detail::is_reduction_v<First>>>
   event parallel_for(range<dim> r, First &&first, Rest &&...rest) {
     return submit([&](handler &cgh) {
       cgh.template parallel_for<KernelName>(r, first, rest...);
     });
   }
-  template <typename KernelName = void, int dim, typename First, typename... Rest,
+  template <typename KernelName = void, int dim, typename First,
+            typename... Rest,
             typename = std::enable_if_t<detail::is_reduction_v<First>>>
   event parallel_for(const nd_range<dim> &r, First &&first, Rest &&...rest) {
     return submit([&](handler &cgh) {
@@ -257,7 +268,8 @@ public:
 
   template <typename KernelName = void, typename Func>
   event single_task(Func f) {
-    return submit([&](handler &cgh) { cgh.template single_task<KernelName>(f); });
+    return submit(
+        [&](handler &cgh) { cgh.template single_task<KernelName>(f); });
   }
   template <typename KernelName = void, typename Func>
   event single_task(event dep, Func f) {
@@ -286,14 +298,14 @@ public:
   template <typename T> event copy(const T *src, T *dest, size_t count);
   event memcpy(void *dest, const void *src, size_t numBytes);
 
-  event memcpy(void *dest, const void *src, size_t numBytes,
-                     event dep) {
+  event memcpy(void *dest, const void *src, size_t numBytes, event dep) {
     dep.wait();
     return memcpy(dest, src, numBytes);
   }
   event memcpy(void *dest, const void *src, size_t numBytes,
-                     const std::vector<event> &deps) {
-    for (auto &e : deps) e.wait();
+               const std::vector<event> &deps) {
+    for (auto &e : deps)
+      e.wait();
     return memcpy(dest, src, numBytes);
   }
   event memset(void *ptr, int value, size_t numBytes, event dep) {
@@ -301,8 +313,9 @@ public:
     return memset(ptr, value, numBytes);
   }
   event memset(void *ptr, int value, size_t numBytes,
-                     const std::vector<event> &deps) {
-    for (auto &e : deps) e.wait();
+               const std::vector<event> &deps) {
+    for (auto &e : deps)
+      e.wait();
     return memset(ptr, value, numBytes);
   }
   template <typename T>
@@ -312,8 +325,9 @@ public:
   }
   template <typename T>
   event copy(const T *src, T *dest, size_t count,
-                   const std::vector<event> &deps) {
-    for (auto &e : deps) e.wait();
+             const std::vector<event> &deps) {
+    for (auto &e : deps)
+      e.wait();
     return copy(src, dest, count);
   }
   template <typename T>
@@ -323,11 +337,11 @@ public:
   }
   template <typename T>
   event fill(void *ptr, const T &pattern, size_t count,
-                   const std::vector<event> &deps) {
-    for (auto &e : deps) e.wait();
+             const std::vector<event> &deps) {
+    for (auto &e : deps)
+      e.wait();
     return fill(ptr, pattern, count);
   }
-
 
   template <typename PropT> bool has_property() const noexcept {
     return props_.template has_property<PropT>();
@@ -346,7 +360,6 @@ public:
     detail::paras_update_host(acc);
     return event{};
   }
-
 
   void paras_set_async_handler(const async_handler &h) {
     if (h)
@@ -375,17 +388,29 @@ public:
 
   event prefetch(const void *, size_t) { return event{}; }
   event mem_advise(const void *, size_t, int) { return event{}; }
-  event prefetch(const void *p, size_t n, event dep) { dep.wait(); return prefetch(p, n); }
-  event prefetch(const void *p, size_t n, const std::vector<event> &deps) {
-    for (auto &e : deps) e.wait();
+  event prefetch(const void *p, size_t n, event dep) {
+    dep.wait();
     return prefetch(p, n);
   }
-  event mem_advise(const void *p, size_t n, int a, event dep) { dep.wait(); return mem_advise(p, n, a); }
-  event mem_advise(const void *p, size_t n, int a, const std::vector<event> &deps) {
-    for (auto &e : deps) e.wait();
+  event prefetch(const void *p, size_t n, const std::vector<event> &deps) {
+    for (auto &e : deps)
+      e.wait();
+    return prefetch(p, n);
+  }
+  event mem_advise(const void *p, size_t n, int a, event dep) {
+    dep.wait();
     return mem_advise(p, n, a);
   }
-  template <typename CGF, typename SecondaryQ> event submit(CGF cgf, SecondaryQ &) { return submit(cgf); }
+  event mem_advise(const void *p, size_t n, int a,
+                   const std::vector<event> &deps) {
+    for (auto &e : deps)
+      e.wait();
+    return mem_advise(p, n, a);
+  }
+  template <typename CGF, typename SecondaryQ>
+  event submit(CGF cgf, SecondaryQ &) {
+    return submit(cgf);
+  }
   template <typename Param> typename Param::return_type get_info() const {
     if constexpr (std::is_same_v<typename Param::return_type, context>)
       return get_context();
@@ -399,11 +424,9 @@ public:
                       "queue does not have the requested property");
     return props_.template get_property<PropT>();
   }
-  template <typename T>
-  event fill(void *ptr, const T &pattern, size_t count) {
-    return submit([&](handler &cgh) {
-      cgh.fill(static_cast<T *>(ptr), pattern, count);
-    });
+  template <typename T> event fill(void *ptr, const T &pattern, size_t count) {
+    return submit(
+        [&](handler &cgh) { cgh.fill(static_cast<T *>(ptr), pattern, count); });
   }
 
 private:
@@ -441,7 +464,6 @@ private:
   inline void throw_async_exceptns() const;
 
   std::shared_ptr<async_state> async_state_ = std::make_shared<async_state>();
-
 };
 
 inline sycl::queue::queue(const sycl::context &ctx, const sycl::device &dev,
@@ -488,6 +510,6 @@ template <> struct hash<sycl::event> {
     return std::hash<const void *>()(e.paras_identity());
   }
 };
-}
+} // namespace std
 
 #endif

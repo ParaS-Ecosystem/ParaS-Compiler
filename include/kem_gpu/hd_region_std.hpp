@@ -45,7 +45,7 @@
 namespace std {
 using ::memcpy;
 using ::memset;
-}
+} // namespace std
 #endif
 
 #endif

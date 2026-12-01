@@ -100,7 +100,7 @@ public:
       fn(std::size_t(0));
       return;
     }
-    post_and_wait(fn, slots,  true);
+    post_and_wait(fn, slots, true);
   }
 
   template <typename F> void run_chunks(std::size_t chunks, F &&fn) {
@@ -114,7 +114,7 @@ public:
     }
     if (chunks > kMaxChunks)
       chunks = kMaxChunks;
-    post_and_wait(fn, chunks,  false);
+    post_and_wait(fn, chunks, false);
   }
 
   static constexpr std::size_t kMaxChunks = 4096;
@@ -155,8 +155,9 @@ private:
     seq_.fetch_add(1, std::memory_order_relaxed);
     std::atomic_thread_fence(std::memory_order_release);
     job_id_.store(g, std::memory_order_relaxed);
-    call_.store(+[](void *ctx, std::size_t i) { (*static_cast<F *>(ctx))(i); },
-                std::memory_order_relaxed);
+    call_.store(
+        +[](void *ctx, std::size_t i) { (*static_cast<F *>(ctx))(i); },
+        std::memory_order_relaxed);
     ctx_.store(static_cast<void *>(&fn), std::memory_order_relaxed);
     distinct_.store(distinct, std::memory_order_relaxed);
     total_.store(total, std::memory_order_relaxed);
@@ -168,18 +169,23 @@ private:
       in_pool_scope scope;
       execute(j, 0);
       if (!distinct) {
-        auto all_done = [&] { return done_.load(std::memory_order_acquire) == total; };
+        auto all_done = [&] {
+          return done_.load(std::memory_order_acquire) == total;
+        };
         if (!spin_until(all_done, 20))
           for (std::size_t c = 1; c < total; ++c)
             if (claim(c, g))
               execute(j, c);
       }
     }
-    auto all_done = [&] { return done_.load(std::memory_order_acquire) == total; };
+    auto all_done = [&] {
+      return done_.load(std::memory_order_acquire) == total;
+    };
     if (!spin_until(all_done, host_spin_us())) {
       std::unique_lock<std::mutex> lk(m_);
       caller_waiting_.store(true, std::memory_order_seq_cst);
-      done_cv_.wait(lk, [&] { return done_.load(std::memory_order_seq_cst) == total; });
+      done_cv_.wait(
+          lk, [&] { return done_.load(std::memory_order_seq_cst) == total; });
       caller_waiting_.store(false, std::memory_order_relaxed);
     }
     if (err_)
@@ -201,8 +207,8 @@ private:
 
   bool claim(std::size_t c, std::uint64_t g) {
     std::uint64_t v = claims_[c].gen.load(std::memory_order_relaxed);
-    return v < g &&
-           claims_[c].gen.compare_exchange_strong(v, g, std::memory_order_acq_rel);
+    return v < g && claims_[c].gen.compare_exchange_strong(
+                        v, g, std::memory_order_acq_rel);
   }
 
   void wake(std::size_t r, std::size_t total) {
@@ -210,7 +216,9 @@ private:
       return;
     parking &p = *parks_[r - 1];
     if (p.asleep.load(std::memory_order_seq_cst)) {
-      { std::lock_guard<std::mutex> lk(p.m); }
+      {
+        std::lock_guard<std::mutex> lk(p.m);
+      }
       p.cv.notify_one();
     } else {
     }
@@ -235,7 +243,8 @@ private:
     const std::uint64_t now = gen_.load(std::memory_order_relaxed);
     if (want > kMaxThreads)
       want = kMaxThreads;
-    for (std::size_t n = nparks_.load(std::memory_order_relaxed); n < want; ++n) {
+    for (std::size_t n = nparks_.load(std::memory_order_relaxed); n < want;
+         ++n) {
       parks_[n].reset(new parking());
       nparks_.store(n + 1, std::memory_order_release);
       const std::size_t rank = n + 1;
@@ -267,14 +276,18 @@ private:
         }
         continue;
       }
-      auto new_job = [&] { return gen_.load(std::memory_order_acquire) != seen; };
-      const long spin = rank < host_core_count() ? host_spin_us()
-                                                 : std::min(host_spin_us(), 20L);
+      auto new_job = [&] {
+        return gen_.load(std::memory_order_acquire) != seen;
+      };
+      const long spin = rank < host_core_count()
+                            ? host_spin_us()
+                            : std::min(host_spin_us(), 20L);
       if (spin_until(new_job, spin))
         continue;
       std::unique_lock<std::mutex> lk(park->m);
       park->asleep.store(true, std::memory_order_seq_cst);
-      park->cv.wait(lk, [&] { return gen_.load(std::memory_order_seq_cst) != seen; });
+      park->cv.wait(
+          lk, [&] { return gen_.load(std::memory_order_seq_cst) != seen; });
       park->asleep.store(false, std::memory_order_relaxed);
     }
   }
@@ -338,7 +351,7 @@ template <typename F> void host_parallel_chunks(std::size_t n, F &&fn) {
   });
 }
 
-}
+} // namespace paras_host_detail
 
 #endif
 #endif

@@ -65,9 +65,9 @@ public:
                           memory_order fail = memory_order::relaxed) {
     return ref().compare_exchange_strong(expected, desired, success, fail);
   }
-#define PARAS_LEGACY_ATOMIC_OP(name)                                          \
-  PARAS_KERNEL_HD T name(T operand, memory_order o = memory_order::relaxed) { \
-    return ref().name(operand, o);                                            \
+#define PARAS_LEGACY_ATOMIC_OP(name)                                           \
+  PARAS_KERNEL_HD T name(T operand, memory_order o = memory_order::relaxed) {  \
+    return ref().name(operand, o);                                             \
   }
   PARAS_LEGACY_ATOMIC_OP(fetch_add)
   PARAS_LEGACY_ATOMIC_OP(fetch_sub)
@@ -97,19 +97,19 @@ PARAS_KERNEL_HD T atomic_exchange(atomic<T, AS> object,
   return object.exchange(operand, o);
 }
 template <typename T, access::address_space AS>
-PARAS_KERNEL_HD bool atomic_compare_exchange_strong(
-    atomic<T, AS> object, T &expected,
-    typename std::common_type<T>::type desired,
-    memory_order success = memory_order::relaxed,
-    memory_order fail = memory_order::relaxed) {
+PARAS_KERNEL_HD bool
+atomic_compare_exchange_strong(atomic<T, AS> object, T &expected,
+                               typename std::common_type<T>::type desired,
+                               memory_order success = memory_order::relaxed,
+                               memory_order fail = memory_order::relaxed) {
   return object.compare_exchange_strong(expected, desired, success, fail);
 }
-#define PARAS_LEGACY_ATOMIC_FREE(name)                                        \
-  template <typename T, access::address_space AS>                             \
-  PARAS_KERNEL_HD T atomic_##name(atomic<T, AS> object,                       \
-                                  typename std::common_type<T>::type operand, \
-                                  memory_order o = memory_order::relaxed) {   \
-    return object.name(operand, o);                                           \
+#define PARAS_LEGACY_ATOMIC_FREE(name)                                         \
+  template <typename T, access::address_space AS>                              \
+  PARAS_KERNEL_HD T atomic_##name(atomic<T, AS> object,                        \
+                                  typename std::common_type<T>::type operand,  \
+                                  memory_order o = memory_order::relaxed) {    \
+    return object.name(operand, o);                                            \
   }
 PARAS_LEGACY_ATOMIC_FREE(fetch_add)
 PARAS_LEGACY_ATOMIC_FREE(fetch_sub)
@@ -120,6 +120,6 @@ PARAS_LEGACY_ATOMIC_FREE(fetch_min)
 PARAS_LEGACY_ATOMIC_FREE(fetch_max)
 #undef PARAS_LEGACY_ATOMIC_FREE
 
-}
+} // namespace sycl
 
 #endif

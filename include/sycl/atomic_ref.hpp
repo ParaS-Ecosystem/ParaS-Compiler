@@ -85,9 +85,12 @@ inline constexpr std::memory_order to_std_failure(memory_order o) {
 #if PARAS_GPU_BACKEND
 
 template <size_t Bytes> struct paras_cas_uint;
-template <> struct paras_cas_uint<4> { using type = unsigned int; };
-template <> struct paras_cas_uint<8> { using type = unsigned long long; };
-
+template <> struct paras_cas_uint<4> {
+  using type = unsigned int;
+};
+template <> struct paras_cas_uint<8> {
+  using type = unsigned long long;
+};
 
 template <typename To, typename From>
 PARAS_KERNEL_HD To reinterpret_bits(const From &src) noexcept {
@@ -99,7 +102,8 @@ PARAS_KERNEL_HD To reinterpret_bits(const From &src) noexcept {
 }
 
 template <typename U>
-PARAS_KERNEL_HD inline U paras_atomic_cas(U *p, U expected, U desired) noexcept {
+PARAS_KERNEL_HD inline U paras_atomic_cas(U *p, U expected,
+                                          U desired) noexcept {
 #if defined(__CUDA_ARCH__)
   if (__nvvm_isspacep_local(p)) {
     const U old = *p;
@@ -118,7 +122,8 @@ PARAS_KERNEL_HD inline U paras_atomic_cas(U *p, U expected, U desired) noexcept 
 }
 #endif
 
-PARAS_KERNEL_HD inline void atomic_fence(memory_order order, memory_scope scope) {
+PARAS_KERNEL_HD inline void atomic_fence(memory_order order,
+                                         memory_scope scope) {
 #if defined(__HIP_DEVICE_COMPILE__)
   if (order == memory_order::relaxed)
     return;
@@ -191,8 +196,8 @@ PARAS_KERNEL_HD inline bool apply(T *p, T v, T &old) noexcept {
     }
   } else {
     using S = std::conditional_t<sizeof(T) == 4, int, long long>;
-    using U = std::conditional_t<sizeof(T) == 4, unsigned int,
-                                 unsigned long long>;
+    using U =
+        std::conditional_t<sizeof(T) == 4, unsigned int, unsigned long long>;
     U *up = reinterpret_cast<U *>(p);
     const U uv = static_cast<U>(v);
     if constexpr (O == op::add) {
@@ -212,7 +217,8 @@ PARAS_KERNEL_HD inline bool apply(T *p, T v, T &old) noexcept {
       old = static_cast<T>(O == op::min ? atomicMin(sp, static_cast<S>(v))
                                         : atomicMax(sp, static_cast<S>(v)));
     } else {
-      old = static_cast<T>(O == op::min ? atomicMin(up, uv) : atomicMax(up, uv));
+      old =
+          static_cast<T>(O == op::min ? atomicMin(up, uv) : atomicMax(up, uv));
     }
     return true;
   }
@@ -244,7 +250,7 @@ PARAS_KERNEL_HD inline bool apply(T *p, T v, T &old) noexcept {
   return false;
 #endif
 }
-}
+} // namespace paras_atomic_native
 #endif
 
 template <typename T, memory_order DefaultOrder = memory_order::relaxed,
@@ -282,7 +288,7 @@ private:
 #endif
 
 #if PARAS_GPU_BACKEND
-//CAS-loop for atomic-op
+  // CAS-loop for atomic-op
   template <typename V, typename BinOp>
   PARAS_KERNEL_HD T cas_loop_word(V v, BinOp op) const noexcept {
     using U = typename paras_cas_uint<sizeof(T)>::type;
@@ -312,16 +318,19 @@ private:
 
     do {
       assumed_word = old_word;
-      unsigned short assumed_half =static_cast<unsigned short>((assumed_word >> shift) & 0xFFFFu);
+      unsigned short assumed_half =
+          static_cast<unsigned short>((assumed_word >> shift) & 0xFFFFu);
       T assumed_val = reinterpret_bits<T>(assumed_half);
       T new_val = op(assumed_val, v);
-      unsigned short new_half =reinterpret_bits<unsigned short>(new_val);
-      unsigned int new_word =(assumed_word & ~mask) | (static_cast<unsigned int>(new_half) << shift);
+      unsigned short new_half = reinterpret_bits<unsigned short>(new_val);
+      unsigned int new_word = (assumed_word & ~mask) |
+                              (static_cast<unsigned int>(new_half) << shift);
       old_word = paras_atomic_cas(word_ptr, assumed_word, new_word);
-      
+
     } while (assumed_word != old_word);
 
-    unsigned short old_half = static_cast<unsigned short>((old_word >> shift) & 0xFFFFu);
+    unsigned short old_half =
+        static_cast<unsigned short>((old_word >> shift) & 0xFFFFu);
     return reinterpret_bits<T>(old_half);
   }
 
@@ -333,11 +342,12 @@ private:
       return cas_loop_word(v, op);
     }
   }
-//CAS-loop for compare_exchange_*
-  template <bool Strong> //Strong is the bool value that says if its compare_exchange_weak or strong 
-  //if compare_strong-> bool Strong =true; else false
+  // CAS-loop for compare_exchange_*
+  template <bool Strong> // Strong is the bool value that says if its
+                         // compare_exchange_weak or strong
+                         // if compare_strong-> bool Strong =true; else false
   PARAS_KERNEL_HD bool compare_exchange_word(T &expected,
-                                              T desired) const noexcept {
+                                             T desired) const noexcept {
     using U = typename paras_cas_uint<sizeof(T)>::type;
     U *uptr = reinterpret_cast<U *>(ptr);
     U expected_bits = reinterpret_bits<U>(expected);
@@ -361,7 +371,7 @@ private:
 
   template <bool Strong>
   PARAS_KERNEL_HD bool compare_exchange_masked16(T &expected,
-                                                  T desired) const noexcept {
+                                                 T desired) const noexcept {
     uintptr_t addr = reinterpret_cast<uintptr_t>(ptr);
     uintptr_t aligned_addr = addr & ~uintptr_t(3);
     unsigned int byte_offset = static_cast<unsigned int>(addr - aligned_addr);
@@ -390,8 +400,8 @@ private:
       old_word = observed_word;
     } while (Strong);
 
-    expected = reinterpret_bits<T>(static_cast<unsigned short>(
-        (old_word >> shift) & 0xFFFFu));
+    expected = reinterpret_bits<T>(
+        static_cast<unsigned short>((old_word >> shift) & 0xFFFFu));
     return false;
   }
 
@@ -472,9 +482,11 @@ public:
              memory_scope = default_scope) const noexcept {
 #if PARAS_GPU_BACKEND
     (void)o;
-    if constexpr (paras_atomic_native::supported<paras_atomic_native::op::exchange, T>) {
+    if constexpr (paras_atomic_native::supported<
+                      paras_atomic_native::op::exchange, T>) {
       T old;
-      if (paras_atomic_native::apply<paras_atomic_native::op::exchange>(ptr, static_cast<T>(v), old))
+      if (paras_atomic_native::apply<paras_atomic_native::op::exchange>(
+              ptr, static_cast<T>(v), old))
         return old;
     }
     return cas_loop(v, [] PARAS_KERNEL_HD(T, T b) { return b; });
@@ -483,54 +495,56 @@ public:
 #endif
   }
 
-  //two overloads for each compare weak & strong
+  // two overloads for each compare weak & strong
   PARAS_KERNEL_HD
-  bool compare_exchange_weak(
-      T &expected, T desired,
-      memory_order success, memory_order failure,
-      memory_scope = default_scope) const noexcept {
+  bool compare_exchange_weak(T &expected, T desired, memory_order success,
+                             memory_order failure,
+                             memory_scope = default_scope) const noexcept {
 #if PARAS_GPU_BACKEND
     (void)success;
     (void)failure;
     return compare_exchange<false>(expected, desired);
 #else
-    return atomic_ptr()->compare_exchange_weak(expected, desired,to_std(success),to_std(failure));
+    return atomic_ptr()->compare_exchange_weak(
+        expected, desired, to_std(success), to_std(failure));
 #endif
   }
 
   PARAS_KERNEL_HD
-  bool compare_exchange_weak(
-      T &expected, T desired,
-      memory_order order = default_read_modify_write_order,
-      memory_scope scope = default_scope) const noexcept {
+  bool
+  compare_exchange_weak(T &expected, T desired,
+                        memory_order order = default_read_modify_write_order,
+                        memory_scope scope = default_scope) const noexcept {
     memory_order failure = order;
-    if (order == memory_order::acq_rel)// On failure, no write occurs, so only acquire semantics apply.
-    failure = memory_order::acquire;
-    else if (order == memory_order::release)// Single-order overload defaults failure to relaxed.
-    failure = memory_order::relaxed;
+    if (order == memory_order::acq_rel) // On failure, no write occurs, so only
+                                        // acquire semantics apply.
+      failure = memory_order::acquire;
+    else if (order == memory_order::release) // Single-order overload defaults
+                                             // failure to relaxed.
+      failure = memory_order::relaxed;
 
-return compare_exchange_weak(expected, desired, order, failure, scope);
+    return compare_exchange_weak(expected, desired, order, failure, scope);
   }
 
   PARAS_KERNEL_HD
-  bool compare_exchange_strong(
-      T &expected, T desired,
-      memory_order success, memory_order failure,
-      memory_scope = default_scope) const noexcept {
+  bool compare_exchange_strong(T &expected, T desired, memory_order success,
+                               memory_order failure,
+                               memory_scope = default_scope) const noexcept {
 #if PARAS_GPU_BACKEND
     (void)success;
     (void)failure;
     return compare_exchange<true>(expected, desired);
 #else
-    return atomic_ptr()->compare_exchange_strong(expected, desired,to_std(success),to_std(failure));
+    return atomic_ptr()->compare_exchange_strong(
+        expected, desired, to_std(success), to_std(failure));
 #endif
   }
 
   PARAS_KERNEL_HD
-  bool compare_exchange_strong(
-      T &expected, T desired,
-      memory_order order = default_read_modify_write_order,
-      memory_scope scope = default_scope) const noexcept {
+  bool
+  compare_exchange_strong(T &expected, T desired,
+                          memory_order order = default_read_modify_write_order,
+                          memory_scope scope = default_scope) const noexcept {
     memory_order failure = order;
     if (order == memory_order::acq_rel)
       failure = memory_order::acquire;
@@ -544,9 +558,11 @@ return compare_exchange_weak(expected, desired, order, failure, scope);
               memory_order o = default_read_modify_write_order,
               memory_scope = default_scope) const noexcept {
 #if PARAS_GPU_BACKEND
-    if constexpr (paras_atomic_native::supported<paras_atomic_native::op::add, T>) {
+    if constexpr (paras_atomic_native::supported<paras_atomic_native::op::add,
+                                                 T>) {
       T old;
-      if (paras_atomic_native::apply<paras_atomic_native::op::add>(ptr, static_cast<T>(v), old))
+      if (paras_atomic_native::apply<paras_atomic_native::op::add>(
+              ptr, static_cast<T>(v), old))
         return old;
     }
     return cas_loop(v, [] PARAS_KERNEL_HD(T a, difference_type b) {
@@ -559,8 +575,8 @@ return compare_exchange_weak(expected, desired, order, failure, scope);
     T desired;
     do {
       desired = static_cast<T>(old + v);
-    } while (!atomic_ptr()->compare_exchange_weak(
-        old, desired, success_order, failure_order));
+    } while (!atomic_ptr()->compare_exchange_weak(old, desired, success_order,
+                                                  failure_order));
     return old;
 #endif
   }
@@ -570,9 +586,11 @@ return compare_exchange_weak(expected, desired, order, failure, scope);
               memory_order o = default_read_modify_write_order,
               memory_scope = default_scope) const noexcept {
 #if PARAS_GPU_BACKEND
-    if constexpr (paras_atomic_native::supported<paras_atomic_native::op::sub, T>) {
+    if constexpr (paras_atomic_native::supported<paras_atomic_native::op::sub,
+                                                 T>) {
       T old;
-      if (paras_atomic_native::apply<paras_atomic_native::op::sub>(ptr, static_cast<T>(v), old))
+      if (paras_atomic_native::apply<paras_atomic_native::op::sub>(
+              ptr, static_cast<T>(v), old))
         return old;
     }
     return cas_loop(v, [] PARAS_KERNEL_HD(T a, difference_type b) {
@@ -585,8 +603,8 @@ return compare_exchange_weak(expected, desired, order, failure, scope);
     T desired;
     do {
       desired = static_cast<T>(old - v);
-    } while (!atomic_ptr()->compare_exchange_weak(
-        old, desired, success_order, failure_order));
+    } while (!atomic_ptr()->compare_exchange_weak(old, desired, success_order,
+                                                  failure_order));
     return old;
 #endif
   }
@@ -595,14 +613,15 @@ return compare_exchange_weak(expected, desired, order, failure, scope);
   T fetch_or(T v, memory_order o = default_read_modify_write_order,
              memory_scope = default_scope) const noexcept {
 #if PARAS_GPU_BACKEND
-    if constexpr (paras_atomic_native::supported<paras_atomic_native::op::bit_or, T>) {
+    if constexpr (paras_atomic_native::supported<
+                      paras_atomic_native::op::bit_or, T>) {
       T old;
-      if (paras_atomic_native::apply<paras_atomic_native::op::bit_or>(ptr, static_cast<T>(v), old))
+      if (paras_atomic_native::apply<paras_atomic_native::op::bit_or>(
+              ptr, static_cast<T>(v), old))
         return old;
     }
-    return cas_loop(v, [] PARAS_KERNEL_HD(T a, T b) {
-      return static_cast<T>(a | b);
-    });
+    return cas_loop(
+        v, [] PARAS_KERNEL_HD(T a, T b) { return static_cast<T>(a | b); });
 #else
     return atomic_ptr()->fetch_or(v, to_std(o));
 #endif
@@ -612,14 +631,15 @@ return compare_exchange_weak(expected, desired, order, failure, scope);
   T fetch_xor(T v, memory_order o = default_read_modify_write_order,
               memory_scope = default_scope) const noexcept {
 #if PARAS_GPU_BACKEND
-    if constexpr (paras_atomic_native::supported<paras_atomic_native::op::bit_xor, T>) {
+    if constexpr (paras_atomic_native::supported<
+                      paras_atomic_native::op::bit_xor, T>) {
       T old;
-      if (paras_atomic_native::apply<paras_atomic_native::op::bit_xor>(ptr, static_cast<T>(v), old))
+      if (paras_atomic_native::apply<paras_atomic_native::op::bit_xor>(
+              ptr, static_cast<T>(v), old))
         return old;
     }
-    return cas_loop(v, [] PARAS_KERNEL_HD(T a, T b) {
-      return static_cast<T>(a ^ b);
-    });
+    return cas_loop(
+        v, [] PARAS_KERNEL_HD(T a, T b) { return static_cast<T>(a ^ b); });
 #else
     return atomic_ptr()->fetch_xor(v, to_std(o));
 #endif
@@ -629,14 +649,15 @@ return compare_exchange_weak(expected, desired, order, failure, scope);
   T fetch_and(T v, memory_order o = default_read_modify_write_order,
               memory_scope = default_scope) const noexcept {
 #if PARAS_GPU_BACKEND
-    if constexpr (paras_atomic_native::supported<paras_atomic_native::op::bit_and, T>) {
+    if constexpr (paras_atomic_native::supported<
+                      paras_atomic_native::op::bit_and, T>) {
       T old;
-      if (paras_atomic_native::apply<paras_atomic_native::op::bit_and>(ptr, static_cast<T>(v), old))
+      if (paras_atomic_native::apply<paras_atomic_native::op::bit_and>(
+              ptr, static_cast<T>(v), old))
         return old;
     }
-    return cas_loop(v, [] PARAS_KERNEL_HD(T a, T b) {
-      return static_cast<T>(a & b);
-    });
+    return cas_loop(
+        v, [] PARAS_KERNEL_HD(T a, T b) { return static_cast<T>(a & b); });
 #else
     return atomic_ptr()->fetch_and(v, to_std(o));
 #endif
@@ -646,14 +667,14 @@ return compare_exchange_weak(expected, desired, order, failure, scope);
   T fetch_min(T v, memory_order o = default_read_modify_write_order,
               memory_scope = default_scope) const noexcept {
 #if PARAS_GPU_BACKEND
-    if constexpr (paras_atomic_native::supported<paras_atomic_native::op::min, T>) {
+    if constexpr (paras_atomic_native::supported<paras_atomic_native::op::min,
+                                                 T>) {
       T old;
-      if (paras_atomic_native::apply<paras_atomic_native::op::min>(ptr, static_cast<T>(v), old))
+      if (paras_atomic_native::apply<paras_atomic_native::op::min>(
+              ptr, static_cast<T>(v), old))
         return old;
     }
-    return cas_loop(v, [] PARAS_KERNEL_HD(T a, T b) {
-      return b < a ? b : a;
-    });
+    return cas_loop(v, [] PARAS_KERNEL_HD(T a, T b) { return b < a ? b : a; });
 #else
     T old = atomic_ptr()->load(to_std(o));
     while (v < old &&
@@ -667,14 +688,14 @@ return compare_exchange_weak(expected, desired, order, failure, scope);
   T fetch_max(T v, memory_order o = default_read_modify_write_order,
               memory_scope = default_scope) const noexcept {
 #if PARAS_GPU_BACKEND
-    if constexpr (paras_atomic_native::supported<paras_atomic_native::op::max, T>) {
+    if constexpr (paras_atomic_native::supported<paras_atomic_native::op::max,
+                                                 T>) {
       T old;
-      if (paras_atomic_native::apply<paras_atomic_native::op::max>(ptr, static_cast<T>(v), old))
+      if (paras_atomic_native::apply<paras_atomic_native::op::max>(
+              ptr, static_cast<T>(v), old))
         return old;
     }
-    return cas_loop(v, [] PARAS_KERNEL_HD(T a, T b) {
-      return b > a ? b : a;
-    });
+    return cas_loop(v, [] PARAS_KERNEL_HD(T a, T b) { return b > a ? b : a; });
 #else
     T old = atomic_ptr()->load(to_std(o));
     while (v > old &&

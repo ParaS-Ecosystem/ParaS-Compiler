@@ -69,9 +69,8 @@ inline sycl::device select_device_with_selector(const SelectorV &selector_v) {
 
   for (auto &dev : candidates) {
     int score = selector_v(dev);
-    if (score > best_score ||
-        (has_flag && score == best_score && best && !best->is_gpu() &&
-         dev.is_gpu())) {
+    if (score > best_score || (has_flag && score == best_score && best &&
+                               !best->is_gpu() && dev.is_gpu())) {
       best_score = score;
       best = &dev;
     }

@@ -128,8 +128,8 @@ template <typename T = void> struct minimum {
 template <> struct minimum<void> {
   template <typename T, typename U>
   PARAS_KERNEL_HD constexpr auto operator()(T &&x, U &&y) const {
-    using R = std::decay_t<decltype(false ? std::forward<T>(x)
-                                          : std::forward<U>(y))>;
+    using R =
+        std::decay_t<decltype(false ? std::forward<T>(x) : std::forward<U>(y))>;
     if constexpr (std::is_convertible_v<decltype(x < y), bool>) {
       return R((x < y) ? std::forward<T>(x) : std::forward<U>(y));
     } else {
@@ -151,8 +151,8 @@ template <typename T = void> struct maximum {
 template <> struct maximum<void> {
   template <typename T, typename U>
   PARAS_KERNEL_HD constexpr auto operator()(T &&x, U &&y) const {
-    using R = std::decay_t<decltype(false ? std::forward<T>(x)
-                                          : std::forward<U>(y))>;
+    using R =
+        std::decay_t<decltype(false ? std::forward<T>(x) : std::forward<U>(y))>;
     if constexpr (std::is_convertible_v<decltype(x > y), bool>) {
       return R((x > y) ? std::forward<T>(x) : std::forward<U>(y));
     } else {
@@ -166,6 +166,6 @@ template <> struct maximum<void> {
   }
 };
 
-}
+} // namespace sycl
 
 #endif

@@ -67,9 +67,8 @@ struct queue_gpu_state {
 
   void note_completed(unsigned long long upto) noexcept {
     unsigned long long seen = completed.load(std::memory_order_relaxed);
-    while (seen < upto &&
-           !completed.compare_exchange_weak(seen, upto,
-                                            std::memory_order_relaxed)) {
+    while (seen < upto && !completed.compare_exchange_weak(
+                              seen, upto, std::memory_order_relaxed)) {
     }
   }
 };
@@ -92,7 +91,7 @@ struct event_state {
   event_state() = default;
   ~event_state();
 };
-}
+} // namespace detail
 class event {
   std::shared_ptr<detail::event_state> m_state =
       std::make_shared<detail::event_state>();
@@ -181,8 +180,8 @@ public:
       m_state->report({m_state->error});
     }
   }
-  void paras_set_reporter(
-      std::function<void(std::vector<std::exception_ptr>)> r) {
+  void
+  paras_set_reporter(std::function<void(std::vector<std::exception_ptr>)> r) {
     if (!m_state->report)
       m_state->report = std::move(r);
   }
@@ -218,9 +217,11 @@ public:
                       "get_profiling_info: the queue was not created with "
                       "property::queue::enable_profiling");
     detail::event_state &s = *m_state;
-    if constexpr (std::is_same_v<Param, info::event_profiling::command_submit>) {
+    if constexpr (std::is_same_v<Param,
+                                 info::event_profiling::command_submit>) {
       return s.prof_submit;
-    } else if constexpr (std::is_same_v<Param, info::event_profiling::command_start>) {
+    } else if constexpr (std::is_same_v<Param,
+                                        info::event_profiling::command_start>) {
       return s.prof_start;
     } else {
       wait();
@@ -307,7 +308,7 @@ inline void wait_all_host_tasks() {
 }
 inline void buffer_host_access_sync();
 inline void gpu_device_sync();
-}
+} // namespace detail
 
 } // namespace sycl
 

@@ -28,8 +28,7 @@
 
 namespace sycl {
 
-template <int Dimensions = 1>
-class h_item {
+template <int Dimensions = 1> class h_item {
   id<Dimensions> global_id_;
   range<Dimensions> global_range_;
   id<Dimensions> local_id_;
@@ -37,22 +36,21 @@ class h_item {
   id<Dimensions> phys_id_;
   range<Dimensions> phys_range_;
 
- public:
+public:
   h_item() = delete;
 
   PARAS_KERNEL_HD
   h_item(id<Dimensions> globalId, range<Dimensions> globalRange,
          id<Dimensions> localId, range<Dimensions> localRange)
-      : global_id_(globalId), global_range_(globalRange),
-        local_id_(localId), local_range_(localRange), phys_id_(localId),
-        phys_range_(localRange) {}
+      : global_id_(globalId), global_range_(globalRange), local_id_(localId),
+        local_range_(localRange), phys_id_(localId), phys_range_(localRange) {}
 
   PARAS_KERNEL_HD
   h_item(id<Dimensions> globalId, range<Dimensions> globalRange,
          id<Dimensions> logicalId, range<Dimensions> logicalRange,
          id<Dimensions> physicalId, range<Dimensions> physicalRange)
-      : global_id_(globalId), global_range_(globalRange),
-        local_id_(logicalId), local_range_(logicalRange), phys_id_(physicalId),
+      : global_id_(globalId), global_range_(globalRange), local_id_(logicalId),
+        local_range_(logicalRange), phys_id_(physicalId),
         phys_range_(physicalRange) {}
 
   static constexpr int dimensions = Dimensions;
@@ -82,11 +80,15 @@ class h_item {
   PARAS_KERNEL_HD
   id<Dimensions> get_global_id() const { return global_id_; }
   PARAS_KERNEL_HD
-  std::size_t get_global_id(int dimension) const { return global_id_[dimension]; }
+  std::size_t get_global_id(int dimension) const {
+    return global_id_[dimension];
+  }
   PARAS_KERNEL_HD
   range<Dimensions> get_global_range() const { return global_range_; }
   PARAS_KERNEL_HD
-  std::size_t get_global_range(int dimension) const { return global_range_[dimension]; }
+  std::size_t get_global_range(int dimension) const {
+    return global_range_[dimension];
+  }
 
   PARAS_KERNEL_HD
   id<Dimensions> get_local_id() const { return local_id_; }
@@ -95,7 +97,9 @@ class h_item {
   PARAS_KERNEL_HD
   range<Dimensions> get_local_range() const { return local_range_; }
   PARAS_KERNEL_HD
-  std::size_t get_local_range(int dimension) const { return local_range_[dimension]; }
+  std::size_t get_local_range(int dimension) const {
+    return local_range_[dimension];
+  }
 
   PARAS_KERNEL_HD
   id<Dimensions> get_logical_local_id() const { return local_id_; }
@@ -115,6 +119,6 @@ class h_item {
   std::size_t get_physical_local_range(int d) const { return phys_range_[d]; }
 };
 
-}
+} // namespace sycl
 
 #endif

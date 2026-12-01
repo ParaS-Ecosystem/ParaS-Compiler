@@ -50,14 +50,15 @@ enum class aspect : std::uint32_t {
 
 template <aspect Aspect>
 struct any_device_has
-    : std::bool_constant<
-          Aspect == aspect::cpu || Aspect == aspect::gpu ||
-          Aspect == aspect::fp16 || Aspect == aspect::fp64 ||
-          Aspect == aspect::atomic64 || Aspect == aspect::queue_profiling ||
-          Aspect == aspect::online_compiler || Aspect == aspect::online_linker ||
-          Aspect == aspect::usm_device_allocations ||
-          Aspect == aspect::usm_host_allocations ||
-          Aspect == aspect::usm_shared_allocations> {};
+    : std::bool_constant<Aspect == aspect::cpu || Aspect == aspect::gpu ||
+                         Aspect == aspect::fp16 || Aspect == aspect::fp64 ||
+                         Aspect == aspect::atomic64 ||
+                         Aspect == aspect::queue_profiling ||
+                         Aspect == aspect::online_compiler ||
+                         Aspect == aspect::online_linker ||
+                         Aspect == aspect::usm_device_allocations ||
+                         Aspect == aspect::usm_host_allocations ||
+                         Aspect == aspect::usm_shared_allocations> {};
 template <aspect Aspect>
 inline constexpr bool any_device_has_v = any_device_has<Aspect>::value;
 

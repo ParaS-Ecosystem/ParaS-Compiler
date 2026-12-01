@@ -33,7 +33,6 @@ std::string generate_output_filename() {
     exit(EXIT_FAILURE);
   }
   return std::string(result.str());
-
 }
 
 void process_file(const std::string &inputfile, const std::string &outputfile,

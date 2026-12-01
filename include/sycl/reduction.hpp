@@ -55,13 +55,14 @@ public:
       : data_(ptr), size_(count) {}
   PARAS_KERNEL_HD constexpr span(T *first, T *last) noexcept
       : data_(first), size_(static_cast<std::size_t>(last - first)) {}
-  template <std::size_t N,
-            typename = std::enable_if_t<Extent == dynamic_extent || Extent == N>>
+  template <std::size_t N, typename = std::enable_if_t<
+                               Extent == dynamic_extent || Extent == N>>
   PARAS_KERNEL_HD constexpr span(T (&arr)[N]) noexcept : data_(arr), size_(N) {}
   template <typename Container,
             typename = std::enable_if_t<
                 !std::is_array_v<std::remove_reference_t<Container>> &&
-                std::is_convertible_v<decltype(std::declval<Container &>().data()), T *>>,
+                std::is_convertible_v<
+                    decltype(std::declval<Container &>().data()), T *>>,
             typename = decltype(std::declval<Container &>().size())>
   constexpr span(Container &c) : data_(c.data()), size_(c.size()) {}
 
@@ -71,17 +72,21 @@ public:
     return size_ * sizeof(T);
   }
   PARAS_KERNEL_HD constexpr bool empty() const noexcept { return size_ == 0; }
-  PARAS_KERNEL_HD constexpr T &operator[](std::size_t i) const { return data_[i]; }
+  PARAS_KERNEL_HD constexpr T &operator[](std::size_t i) const {
+    return data_[i];
+  }
   PARAS_KERNEL_HD constexpr T &front() const { return data_[0]; }
   PARAS_KERNEL_HD constexpr T &back() const { return data_[size_ - 1]; }
   PARAS_KERNEL_HD constexpr T *begin() const noexcept { return data_; }
   PARAS_KERNEL_HD constexpr T *end() const noexcept { return data_ + size_; }
-  PARAS_KERNEL_HD constexpr span<T> first(std::size_t n) const { return {data_, n}; }
+  PARAS_KERNEL_HD constexpr span<T> first(std::size_t n) const {
+    return {data_, n};
+  }
   PARAS_KERNEL_HD constexpr span<T> last(std::size_t n) const {
     return {data_ + (size_ - n), n};
   }
-  PARAS_KERNEL_HD constexpr span<T> subspan(std::size_t off,
-                                            std::size_t n = dynamic_extent) const {
+  PARAS_KERNEL_HD constexpr span<T>
+  subspan(std::size_t off, std::size_t n = dynamic_extent) const {
     return {data_ + off, n == dynamic_extent ? size_ - off : n};
   }
 };
@@ -93,7 +98,7 @@ template <typename Op, template <typename> class F>
 inline constexpr bool op_is_v = false;
 template <template <typename> class F, typename U>
 inline constexpr bool op_is_v<F<U>, F> = true;
-}
+} // namespace detail
 
 template <typename T, typename BinaryOperation, int Dimensions = 0>
 class reducer;
@@ -113,9 +118,11 @@ public:
   static constexpr int dimensions = 0;
 
   PARAS_KERNEL_HD reducer(T *val, bool *touched, BinaryOperation op, T identity)
-      : acc_(identity), val_(val), touched_(touched), op_(op), identity_(identity) {}
+      : acc_(identity), val_(val), touched_(touched), op_(op),
+        identity_(identity) {}
   PARAS_KERNEL_HD reducer(BinaryOperation op, T identity)
-      : acc_(identity), val_(&acc_), touched_(&have_), op_(op), identity_(identity) {}
+      : acc_(identity), val_(&acc_), touched_(&have_), op_(op),
+        identity_(identity) {}
   PARAS_KERNEL_HD const T &paras_value() const { return *val_; }
   PARAS_KERNEL_HD bool paras_touched() const { return *touched_; }
   reducer(const reducer &) = delete;
@@ -142,29 +149,45 @@ public:
 
   template <typename O = BinaryOperation,
             std::enable_if_t<detail::op_is_v<O, plus>, int> = 0>
-  PARAS_KERNEL_HD reducer &operator+=(const T &v) { return combine(v); }
+  PARAS_KERNEL_HD reducer &operator+=(const T &v) {
+    return combine(v);
+  }
   template <typename O = BinaryOperation,
             std::enable_if_t<detail::op_is_v<O, multiplies>, int> = 0>
-  PARAS_KERNEL_HD reducer &operator*=(const T &v) { return combine(v); }
+  PARAS_KERNEL_HD reducer &operator*=(const T &v) {
+    return combine(v);
+  }
   template <typename O = BinaryOperation,
             std::enable_if_t<detail::op_is_v<O, bit_and>, int> = 0>
-  PARAS_KERNEL_HD reducer &operator&=(const T &v) { return combine(v); }
+  PARAS_KERNEL_HD reducer &operator&=(const T &v) {
+    return combine(v);
+  }
   template <typename O = BinaryOperation,
             std::enable_if_t<detail::op_is_v<O, bit_or>, int> = 0>
-  PARAS_KERNEL_HD reducer &operator|=(const T &v) { return combine(v); }
+  PARAS_KERNEL_HD reducer &operator|=(const T &v) {
+    return combine(v);
+  }
   template <typename O = BinaryOperation,
             std::enable_if_t<detail::op_is_v<O, bit_xor>, int> = 0>
-  PARAS_KERNEL_HD reducer &operator^=(const T &v) { return combine(v); }
-  template <typename O = BinaryOperation,
-            std::enable_if_t<detail::op_is_v<O, plus> && std::is_integral_v<T> &&
-                                 !std::is_same_v<T, bool>,
-                             int> = 0>
-  PARAS_KERNEL_HD reducer &operator++() { return combine(T(1)); }
-  template <typename O = BinaryOperation,
-            std::enable_if_t<detail::op_is_v<O, plus> && std::is_integral_v<T> &&
-                                 !std::is_same_v<T, bool>,
-                             int> = 0>
-  PARAS_KERNEL_HD void operator++(int) { combine(T(1)); }
+  PARAS_KERNEL_HD reducer &operator^=(const T &v) {
+    return combine(v);
+  }
+  template <
+      typename O = BinaryOperation,
+      std::enable_if_t<detail::op_is_v<O, plus> && std::is_integral_v<T> &&
+                           !std::is_same_v<T, bool>,
+                       int> = 0>
+  PARAS_KERNEL_HD reducer &operator++() {
+    return combine(T(1));
+  }
+  template <
+      typename O = BinaryOperation,
+      std::enable_if_t<detail::op_is_v<O, plus> && std::is_integral_v<T> &&
+                           !std::is_same_v<T, bool>,
+                       int> = 0>
+  PARAS_KERNEL_HD void operator++(int) {
+    combine(T(1));
+  }
 };
 
 template <typename T, typename BinaryOperation>
@@ -186,9 +209,10 @@ public:
   reducer &operator=(const reducer &) = delete;
   reducer &operator=(reducer &&) = delete;
 
-  PARAS_KERNEL_HD reducer<T, BinaryOperation, 0> operator[](std::size_t i) const {
-    return reducer<T, BinaryOperation, 0>(row_ + i, touched_ ? touched_ + i : nullptr, op_,
-                                          identity_);
+  PARAS_KERNEL_HD reducer<T, BinaryOperation, 0>
+  operator[](std::size_t i) const {
+    return reducer<T, BinaryOperation, 0>(
+        row_ + i, touched_ ? touched_ + i : nullptr, op_, identity_);
   }
   PARAS_KERNEL_HD T identity() const { return identity_; }
 };
@@ -207,13 +231,14 @@ struct reduction_desc {
   T *slots = nullptr;
   bool *touched = nullptr;
 
-  reduction_desc(T *t, std::size_t c, BinaryOperation o) : target(t), count(c), op(o) {}
+  reduction_desc(T *t, std::size_t c, BinaryOperation o)
+      : target(t), count(c), op(o) {}
 
   PARAS_KERNEL_HD auto make_reducer(std::size_t work_item) const {
     if constexpr (IsSpan)
       return reducer<T, BinaryOperation, 1>(
-          slots + work_item * count, touched ? touched + work_item * count : nullptr, op,
-          identity);
+          slots + work_item * count,
+          touched ? touched + work_item * count : nullptr, op, identity);
     else
       return reducer<T, BinaryOperation, 0>(op, identity);
   }
@@ -239,7 +264,8 @@ inline constexpr bool is_reduction_v = is_reduction<std::decay_t<T>>::value;
 
 template <typename T, typename Op, bool S>
 reduction_desc<T, Op, S> make_reduction(T *target, std::size_t count, Op op,
-                                        const T *identity, const property_list &props) {
+                                        const T *identity,
+                                        const property_list &props) {
   reduction_desc<T, Op, S> d(target, count, op);
   if (identity != nullptr) {
     d.identity = *identity;
@@ -249,51 +275,53 @@ reduction_desc<T, Op, S> make_reduction(T *target, std::size_t count, Op op,
     d.has_identity = true;
   }
   d.init_to_identity =
-      props.template has_property<property::reduction::initialize_to_identity>();
+      props
+          .template has_property<property::reduction::initialize_to_identity>();
   return d;
 }
-}
+} // namespace detail
 
 template <typename T, typename BinaryOperation>
-auto reduction(T *variable, BinaryOperation combiner, const property_list &props = {}) {
-  return detail::make_reduction<T, BinaryOperation, false>(variable, 1, combiner,
-                                                           nullptr, props);
+auto reduction(T *variable, BinaryOperation combiner,
+               const property_list &props = {}) {
+  return detail::make_reduction<T, BinaryOperation, false>(
+      variable, 1, combiner, nullptr, props);
 }
 template <typename T, typename BinaryOperation>
 auto reduction(T *variable, const T &identity, BinaryOperation combiner,
                const property_list &props = {}) {
-  return detail::make_reduction<T, BinaryOperation, false>(variable, 1, combiner,
-                                                           &identity, props);
+  return detail::make_reduction<T, BinaryOperation, false>(
+      variable, 1, combiner, &identity, props);
 }
 template <typename BufferT, typename BinaryOperation,
           typename = decltype(std::declval<BufferT &>().get_range()),
           typename T = typename BufferT::value_type>
 auto reduction(BufferT &vars, handler &, BinaryOperation combiner,
                const property_list &props = {}) {
-  return detail::make_reduction<T, BinaryOperation, false>(vars.data(), 1, combiner,
-                                                           nullptr, props);
+  return detail::make_reduction<T, BinaryOperation, false>(
+      vars.data(), 1, combiner, nullptr, props);
 }
 template <typename BufferT, typename BinaryOperation,
           typename = decltype(std::declval<BufferT &>().get_range()),
           typename T = typename BufferT::value_type>
-auto reduction(BufferT &vars, handler &, const T &identity, BinaryOperation combiner,
-               const property_list &props = {}) {
-  return detail::make_reduction<T, BinaryOperation, false>(vars.data(), 1, combiner,
-                                                           &identity, props);
+auto reduction(BufferT &vars, handler &, const T &identity,
+               BinaryOperation combiner, const property_list &props = {}) {
+  return detail::make_reduction<T, BinaryOperation, false>(
+      vars.data(), 1, combiner, &identity, props);
 }
 template <typename T, std::size_t Extent, typename BinaryOperation>
 auto reduction(span<T, Extent> vars, BinaryOperation combiner,
                const property_list &props = {}) {
-  return detail::make_reduction<T, BinaryOperation, true>(vars.data(), vars.size(),
-                                                          combiner, nullptr, props);
+  return detail::make_reduction<T, BinaryOperation, true>(
+      vars.data(), vars.size(), combiner, nullptr, props);
 }
 template <typename T, std::size_t Extent, typename BinaryOperation>
-auto reduction(span<T, Extent> vars, const T &identity, BinaryOperation combiner,
-               const property_list &props = {}) {
-  return detail::make_reduction<T, BinaryOperation, true>(vars.data(), vars.size(),
-                                                          combiner, &identity, props);
+auto reduction(span<T, Extent> vars, const T &identity,
+               BinaryOperation combiner, const property_list &props = {}) {
+  return detail::make_reduction<T, BinaryOperation, true>(
+      vars.data(), vars.size(), combiner, &identity, props);
 }
 
-}
+} // namespace sycl
 
 #endif

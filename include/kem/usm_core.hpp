@@ -121,14 +121,16 @@ inline void *usm_raw_alloc(usm::alloc kind, std::size_t bytes,
     return nullptr;
   if (alignment != 0 && !is_power_of_two(alignment))
     return nullptr;
-  const std::size_t natural = alignof(std::max_align_t) > 256 ? alignof(std::max_align_t) : 256;
+  const std::size_t natural =
+      alignof(std::max_align_t) > 256 ? alignof(std::max_align_t) : 256;
   const std::size_t extra = alignment > natural ? alignment : 0;
   void *base = usm_backend_alloc(kind, bytes + extra, dev);
   if (base == nullptr)
     return nullptr;
   std::uintptr_t user = reinterpret_cast<std::uintptr_t>(base);
   if (extra)
-    user = (user + alignment - 1) & ~(static_cast<std::uintptr_t>(alignment) - 1);
+    user =
+        (user + alignment - 1) & ~(static_cast<std::uintptr_t>(alignment) - 1);
   {
     std::lock_guard<std::mutex> lock(usm_mutex());
     usm_records()[user] = usm_record{base, bytes, kind, dev};
@@ -158,7 +160,7 @@ inline device usm_host_device(const context &ctx) {
   return devs.empty() ? device{} : devs.front();
 }
 
-}
+} // namespace detail
 
 inline usm::alloc get_pointer_type(const void *ptr, const context &) {
   std::uintptr_t start;
@@ -177,7 +179,7 @@ namespace usm {
 inline alloc get_pointer_type(const void *ptr, const context &ctx) {
   return ::sycl::get_pointer_type(ptr, ctx);
 }
-}
+} // namespace usm
 
 inline void *malloc_device(std::size_t bytes, const device &dev,
                            const context &, const property_list & = {}) {
@@ -185,7 +187,8 @@ inline void *malloc_device(std::size_t bytes, const device &dev,
 }
 inline void *malloc_host(std::size_t bytes, const context &ctx,
                          const property_list & = {}) {
-  return detail::usm_raw_alloc(usm::alloc::host, bytes, 0, detail::usm_host_device(ctx));
+  return detail::usm_raw_alloc(usm::alloc::host, bytes, 0,
+                               detail::usm_host_device(ctx));
 }
 inline void *malloc_shared(std::size_t bytes, const device &dev,
                            const context &, const property_list & = {}) {
@@ -197,8 +200,10 @@ inline void *aligned_alloc_device(std::size_t alignment, std::size_t bytes,
   return detail::usm_raw_alloc(usm::alloc::device, bytes, alignment, dev);
 }
 inline void *aligned_alloc_host(std::size_t alignment, std::size_t bytes,
-                                const context &ctx, const property_list & = {}) {
-  return detail::usm_raw_alloc(usm::alloc::host, bytes, alignment, detail::usm_host_device(ctx));
+                                const context &ctx,
+                                const property_list & = {}) {
+  return detail::usm_raw_alloc(usm::alloc::host, bytes, alignment,
+                               detail::usm_host_device(ctx));
 }
 inline void *aligned_alloc_shared(std::size_t alignment, std::size_t bytes,
                                   const device &dev, const context &,
@@ -218,41 +223,53 @@ inline void *aligned_alloc(std::size_t alignment, std::size_t bytes,
 template <typename T>
 T *malloc_device(std::size_t count, const device &dev, const context &ctx,
                  const property_list &p = {}) {
-  return static_cast<T *>(aligned_alloc_device(alignof(T), count * sizeof(T), dev, ctx, p));
+  return static_cast<T *>(
+      aligned_alloc_device(alignof(T), count * sizeof(T), dev, ctx, p));
 }
 template <typename T>
-T *malloc_host(std::size_t count, const context &ctx, const property_list &p = {}) {
-  return static_cast<T *>(aligned_alloc_host(alignof(T), count * sizeof(T), ctx, p));
+T *malloc_host(std::size_t count, const context &ctx,
+               const property_list &p = {}) {
+  return static_cast<T *>(
+      aligned_alloc_host(alignof(T), count * sizeof(T), ctx, p));
 }
 template <typename T>
 T *malloc_shared(std::size_t count, const device &dev, const context &ctx,
                  const property_list &p = {}) {
-  return static_cast<T *>(aligned_alloc_shared(alignof(T), count * sizeof(T), dev, ctx, p));
+  return static_cast<T *>(
+      aligned_alloc_shared(alignof(T), count * sizeof(T), dev, ctx, p));
 }
 template <typename T>
-T *aligned_alloc_device(std::size_t alignment, std::size_t count, const device &dev,
-                        const context &ctx, const property_list &p = {}) {
-  return static_cast<T *>(aligned_alloc_device(alignment, count * sizeof(T), dev, ctx, p));
+T *aligned_alloc_device(std::size_t alignment, std::size_t count,
+                        const device &dev, const context &ctx,
+                        const property_list &p = {}) {
+  return static_cast<T *>(
+      aligned_alloc_device(alignment, count * sizeof(T), dev, ctx, p));
 }
 template <typename T>
-T *aligned_alloc_host(std::size_t alignment, std::size_t count, const context &ctx,
-                      const property_list &p = {}) {
-  return static_cast<T *>(aligned_alloc_host(alignment, count * sizeof(T), ctx, p));
+T *aligned_alloc_host(std::size_t alignment, std::size_t count,
+                      const context &ctx, const property_list &p = {}) {
+  return static_cast<T *>(
+      aligned_alloc_host(alignment, count * sizeof(T), ctx, p));
 }
 template <typename T>
-T *aligned_alloc_shared(std::size_t alignment, std::size_t count, const device &dev,
-                        const context &ctx, const property_list &p = {}) {
-  return static_cast<T *>(aligned_alloc_shared(alignment, count * sizeof(T), dev, ctx, p));
+T *aligned_alloc_shared(std::size_t alignment, std::size_t count,
+                        const device &dev, const context &ctx,
+                        const property_list &p = {}) {
+  return static_cast<T *>(
+      aligned_alloc_shared(alignment, count * sizeof(T), dev, ctx, p));
 }
 template <typename T>
 T *malloc(std::size_t count, const device &dev, const context &ctx,
           usm::alloc kind, const property_list &p = {}) {
-  return static_cast<T *>(aligned_alloc(alignof(T), count * sizeof(T), dev, ctx, kind, p));
+  return static_cast<T *>(
+      aligned_alloc(alignof(T), count * sizeof(T), dev, ctx, kind, p));
 }
 template <typename T>
 T *aligned_alloc(std::size_t alignment, std::size_t count, const device &dev,
-                 const context &ctx, usm::alloc kind, const property_list &p = {}) {
-  return static_cast<T *>(aligned_alloc(alignment, count * sizeof(T), dev, ctx, kind, p));
+                 const context &ctx, usm::alloc kind,
+                 const property_list &p = {}) {
+  return static_cast<T *>(
+      aligned_alloc(alignment, count * sizeof(T), dev, ctx, kind, p));
 }
 
 inline void free(void *ptr, const context &) {
@@ -260,6 +277,6 @@ inline void free(void *ptr, const context &) {
     std::free(ptr);
 }
 
-}
+} // namespace sycl
 
 #endif

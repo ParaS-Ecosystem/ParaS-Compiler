@@ -170,60 +170,61 @@ void ParaSDeviceCallGraph::annotate(const clang::FunctionDecl *FD,
 
   bool insertedAny = false;
   auto annotateFamily = [&](const clang::FunctionDecl *familyKey) {
-  for (const clang::FunctionDecl *redecl : familyKey->redecls()) {
-    if (!redecl || !isRewritable(redecl, SM))
-      continue;
-
-    if (redecl->hasAttr<clang::CUDADeviceAttr>() ||
-        redecl->hasAttr<clang::CUDAGlobalAttr>())
-      continue;
-
-    clang::SourceLocation loc = SM.getSpellingLoc(redecl->getInnerLocStart());
-    if (loc.isInvalid() || loc.isMacroID())
-      continue;
-    {
-      const auto dec = SM.getDecomposedLoc(loc);
-      const llvm::StringRef text = SM.getBufferData(dec.first);
-      unsigned off = dec.second;
-      while (off + 1 < text.size() && text[off] == '[' && text[off + 1] == '[') {
-        int depth = 0;
-        unsigned i = off;
-        for (; i < text.size(); ++i) {
-          if (text[i] == '[')
-            ++depth;
-          else if (text[i] == ']' && --depth == 0)
-            break;
-        }
-        if (i >= text.size())
-          break;
-        off = i + 1;
-        while (off < text.size() &&
-               (text[off] == ' ' || text[off] == '\t' || text[off] == '\n' ||
-                text[off] == '\r'))
-          ++off;
-      }
-      loc = SM.getComposedLoc(dec.first, off);
-    }
-    if (!annotatedAt.insert(loc).second)
-      continue;
-    {
-      clang::SourceLocation nameLoc = SM.getSpellingLoc(redecl->getLocation());
-      if (nameLoc.isValid() && !nameLoc.isMacroID() &&
-          SM.getFileID(nameLoc) == SM.getFileID(loc) &&
-          rewriter.getRewrittenText(
-                      clang::CharSourceRange::getTokenRange(loc, nameLoc))
-                  .find("__device__") != std::string::npos)
+    for (const clang::FunctionDecl *redecl : familyKey->redecls()) {
+      if (!redecl || !isRewritable(redecl, SM))
         continue;
-    }
 
-    if (rewriter.InsertTextBefore(loc, "__host__ __device__ ")) {
-      llvm::errs() << "[ParaS] failed to mark device-callable redeclaration: "
-                   << redecl->getQualifiedNameAsString() << "\n";
-      continue;
-    }
+      if (redecl->hasAttr<clang::CUDADeviceAttr>() ||
+          redecl->hasAttr<clang::CUDAGlobalAttr>())
+        continue;
 
-    insertedAny = true;
-  }
+      clang::SourceLocation loc = SM.getSpellingLoc(redecl->getInnerLocStart());
+      if (loc.isInvalid() || loc.isMacroID())
+        continue;
+      {
+        const auto dec = SM.getDecomposedLoc(loc);
+        const llvm::StringRef text = SM.getBufferData(dec.first);
+        unsigned off = dec.second;
+        while (off + 1 < text.size() && text[off] == '[' &&
+               text[off + 1] == '[') {
+          int depth = 0;
+          unsigned i = off;
+          for (; i < text.size(); ++i) {
+            if (text[i] == '[')
+              ++depth;
+            else if (text[i] == ']' && --depth == 0)
+              break;
+          }
+          if (i >= text.size())
+            break;
+          off = i + 1;
+          while (off < text.size() && (text[off] == ' ' || text[off] == '\t' ||
+                                       text[off] == '\n' || text[off] == '\r'))
+            ++off;
+        }
+        loc = SM.getComposedLoc(dec.first, off);
+      }
+      if (!annotatedAt.insert(loc).second)
+        continue;
+      {
+        clang::SourceLocation nameLoc =
+            SM.getSpellingLoc(redecl->getLocation());
+        if (nameLoc.isValid() && !nameLoc.isMacroID() &&
+            SM.getFileID(nameLoc) == SM.getFileID(loc) &&
+            rewriter.getRewrittenText(
+                        clang::CharSourceRange::getTokenRange(loc, nameLoc))
+                    .find("__device__") != std::string::npos)
+          continue;
+      }
+
+      if (rewriter.InsertTextBefore(loc, "__host__ __device__ ")) {
+        llvm::errs() << "[ParaS] failed to mark device-callable redeclaration: "
+                     << redecl->getQualifiedNameAsString() << "\n";
+        continue;
+      }
+
+      insertedAny = true;
+    }
   };
   annotateFamily(annotationKey);
 
@@ -412,9 +413,11 @@ void ParaSDeviceCallGraph::hoistHostStatic(
     const llvm::APFloat &f = value->getFloat();
     const llvm::APInt bits = f.bitcastToAPInt();
     if (builtin->getKind() == clang::BuiltinType::Float)
-      literal = "__builtin_bit_cast(float, 0x" + llvm::toString(bits, 16, false) + "u)";
+      literal = "__builtin_bit_cast(float, 0x" +
+                llvm::toString(bits, 16, false) + "u)";
     else if (builtin->getKind() == clang::BuiltinType::Double)
-      literal = "__builtin_bit_cast(double, 0x" + llvm::toString(bits, 16, false) + "ull)";
+      literal = "__builtin_bit_cast(double, 0x" +
+                llvm::toString(bits, 16, false) + "ull)";
   }
   if (literal.empty())
     return;
@@ -425,7 +428,8 @@ void ParaSDeviceCallGraph::hoistHostStatic(
   if (!top)
     return;
   if (const auto *fd = llvm::dyn_cast<clang::FunctionDecl>(top))
-    if (const clang::FunctionTemplateDecl *ftd = fd->getDescribedFunctionTemplate())
+    if (const clang::FunctionTemplateDecl *ftd =
+            fd->getDescribedFunctionTemplate())
       top = ftd;
   clang::SourceLocation at = SM.getExpansionLoc(top->getBeginLoc());
   if (at.isInvalid() || SM.isInSystemHeader(at))
@@ -458,22 +462,24 @@ void ParaSDeviceCallGraph::hoistHostStatic(
         "#define PARAS_SV(host, device) host\n"
         "#endif\n"
         "#endif\n"
-        "__device__ const " + typeName + " " + twin + " = " + literal + ";\n";
+        "__device__ const " +
+        typeName + " " + twin + " = " + literal + ";\n";
     if (rewriter.InsertTextBefore(at, text))
       return;
   }
   const std::string name = VD->getName().str();
   for (clang::SourceLocation ref : sites) {
-    const clang::CharSourceRange refRange = clang::CharSourceRange::getCharRange(
-        ref, ref.getLocWithOffset(static_cast<int>(name.size())));
+    const clang::CharSourceRange refRange =
+        clang::CharSourceRange::getCharRange(
+            ref, ref.getLocWithOffset(static_cast<int>(name.size())));
     if (rewriter.getRewrittenText(refRange) != name) {
       if (parasVerbose())
         llvm::outs() << "[ParaS]   ref " << ref.printToString(SM) << " is '"
                      << rewriter.getRewrittenText(refRange) << "'\n";
       continue;
     }
-    const bool failed = rewriter.ReplaceText(ref, name.size(),
-                         "PARAS_SV(" + name + ", " + twin + ")");
+    const bool failed = rewriter.ReplaceText(
+        ref, name.size(), "PARAS_SV(" + name + ", " + twin + ")");
     if (parasVerbose())
       llvm::outs() << "[ParaS]   ref " << ref.printToString(SM)
                    << (failed ? " (not rewritable)" : "") << "\n";

@@ -179,7 +179,7 @@ const clang::CXXRecordDecl *functorRecordFromExpr(const clang::Expr *expr) {
   return nullptr;
 }
 
-}
+} // namespace
 
 void ParaSLambdaHandler::run(
     const clang::ast_matchers::MatchFinder::MatchResult &result) {
@@ -190,7 +190,8 @@ void ParaSLambdaHandler::run(
   if (const auto *deviceFn = result.Nodes.getNodeAs<clang::FunctionDecl>(
           "paras-device-function")) {
     const clang::SourceManager &SM = *result.SourceManager;
-    const clang::SourceLocation loc = SM.getSpellingLoc(deviceFn->getLocation());
+    const clang::SourceLocation loc =
+        SM.getSpellingLoc(deviceFn->getLocation());
     if (deviceFn->isInlined() || deviceFn->isTemplated() ||
         deviceFn->isTemplateInstantiation() ||
         deviceFn->hasAttr<clang::CUDAGlobalAttr>() ||

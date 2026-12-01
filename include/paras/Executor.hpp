@@ -26,7 +26,6 @@
 #include <unistd.h>
 #include <vector>
 
-
 namespace executor {
 std::string find_clangxx(const char *argv0);
 std::string base_compiler();

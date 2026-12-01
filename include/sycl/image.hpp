@@ -92,13 +92,16 @@ template <typename T> class kernel_shared_ptr {
 #if defined(__CUDA_ARCH__) || defined(__HIP_DEVICE_COMPILE__)
 #define PARAS_KSP_DEVICE_PASS 1
 #endif
-  std::shared_ptr<T> &sp() { return *reinterpret_cast<std::shared_ptr<T> *>(sp_); }
+  std::shared_ptr<T> &sp() {
+    return *reinterpret_cast<std::shared_ptr<T> *>(sp_);
+  }
   const std::shared_ptr<T> &sp() const {
     return *reinterpret_cast<const std::shared_ptr<T> *>(sp_);
   }
   void copy_from(const kernel_shared_ptr &o) noexcept {
 #ifdef PARAS_KSP_DEVICE_PASS
-    for (std::size_t i = 0; i < sizeof(sp_); ++i) sp_[i] = o.sp_[i];
+    for (std::size_t i = 0; i < sizeof(sp_); ++i)
+      sp_[i] = o.sp_[i];
 #else
     new (sp_) std::shared_ptr<T>(o.sp());
 #endif
@@ -152,7 +155,8 @@ public:
   T *get() const noexcept { return raw_; }
   T &operator*() const noexcept { return *raw_; }
   T *operator->() const noexcept { return raw_; }
-  friend bool operator==(const kernel_shared_ptr &a, const kernel_shared_ptr &b) {
+  friend bool operator==(const kernel_shared_ptr &a,
+                         const kernel_shared_ptr &b) {
     return a.raw_ == b.raw_;
   }
 };
@@ -182,7 +186,10 @@ inline float image_half_to_float(std::uint16_t h) {
       bits = sign;
     } else {
       exp = 127 - 15 + 1;
-      while ((man & 0x400u) == 0) { man <<= 1; --exp; }
+      while ((man & 0x400u) == 0) {
+        man <<= 1;
+        --exp;
+      }
       man &= 0x3ffu;
       bits = sign | (exp << 23) | (man << 13);
     }
@@ -218,7 +225,10 @@ inline std::uint16_t image_float_to_half(float f) {
   std::uint32_t hm = man >> 13;
   std::uint32_t he = static_cast<std::uint32_t>(e);
   if (man & 0x1000u) {
-    if (++hm == 0x400u) { hm = 0; ++he; }
+    if (++hm == 0x400u) {
+      hm = 0;
+      ++he;
+    }
   }
   if (he >= 31)
     return sign | 0x7c00u;
@@ -236,29 +246,43 @@ inline double image_load_channel(const image_storage &s, std::size_t idx,
   case image_format::b8g8r8a8_unorm:
     return *p / 255.0;
   case image_format::r16g16b16a16_unorm: {
-    std::uint16_t v; __builtin_memcpy(&v, p, 2); return v / 65535.0;
+    std::uint16_t v;
+    __builtin_memcpy(&v, p, 2);
+    return v / 65535.0;
   }
   case image_format::r8g8b8a8_sint:
     return static_cast<std::int8_t>(*p);
   case image_format::r8g8b8a8_uint:
     return *p;
   case image_format::r16g16b16a16_sint: {
-    std::int16_t v; __builtin_memcpy(&v, p, 2); return v;
+    std::int16_t v;
+    __builtin_memcpy(&v, p, 2);
+    return v;
   }
   case image_format::r16g16b16a16_uint: {
-    std::uint16_t v; __builtin_memcpy(&v, p, 2); return v;
+    std::uint16_t v;
+    __builtin_memcpy(&v, p, 2);
+    return v;
   }
   case image_format::r32b32g32a32_sint: {
-    std::int32_t v; __builtin_memcpy(&v, p, 4); return v;
+    std::int32_t v;
+    __builtin_memcpy(&v, p, 4);
+    return v;
   }
   case image_format::r32b32g32a32_uint: {
-    std::uint32_t v; __builtin_memcpy(&v, p, 4); return v;
+    std::uint32_t v;
+    __builtin_memcpy(&v, p, 4);
+    return v;
   }
   case image_format::r16b16g16a16_sfloat: {
-    std::uint16_t v; __builtin_memcpy(&v, p, 2); return image_half_to_float(v);
+    std::uint16_t v;
+    __builtin_memcpy(&v, p, 2);
+    return image_half_to_float(v);
   }
   case image_format::r32g32b32a32_sfloat: {
-    float v; __builtin_memcpy(&v, p, 4); return v;
+    float v;
+    __builtin_memcpy(&v, p, 4);
+    return v;
   }
   }
   return 0;
@@ -279,18 +303,51 @@ inline void image_store_channel(image_storage &s, std::size_t idx, int c,
     *p = static_cast<unsigned char>(std::lround(clampd(v, 0, 1) * 255.0));
     break;
   case image_format::r16g16b16a16_unorm: {
-    std::uint16_t x = static_cast<std::uint16_t>(std::lround(clampd(v, 0, 1) * 65535.0));
+    std::uint16_t x =
+        static_cast<std::uint16_t>(std::lround(clampd(v, 0, 1) * 65535.0));
     __builtin_memcpy(p, &x, 2);
     break;
   }
-  case image_format::r8g8b8a8_sint: { std::int8_t x = static_cast<std::int8_t>(v); __builtin_memcpy(p, &x, 1); break; }
-  case image_format::r8g8b8a8_uint: { std::uint8_t x = static_cast<std::uint8_t>(v); __builtin_memcpy(p, &x, 1); break; }
-  case image_format::r16g16b16a16_sint: { std::int16_t x = static_cast<std::int16_t>(v); __builtin_memcpy(p, &x, 2); break; }
-  case image_format::r16g16b16a16_uint: { std::uint16_t x = static_cast<std::uint16_t>(v); __builtin_memcpy(p, &x, 2); break; }
-  case image_format::r32b32g32a32_sint: { std::int32_t x = static_cast<std::int32_t>(v); __builtin_memcpy(p, &x, 4); break; }
-  case image_format::r32b32g32a32_uint: { std::uint32_t x = static_cast<std::uint32_t>(v); __builtin_memcpy(p, &x, 4); break; }
-  case image_format::r16b16g16a16_sfloat: { std::uint16_t x = image_float_to_half(static_cast<float>(v)); __builtin_memcpy(p, &x, 2); break; }
-  case image_format::r32g32b32a32_sfloat: { float x = static_cast<float>(v); __builtin_memcpy(p, &x, 4); break; }
+  case image_format::r8g8b8a8_sint: {
+    std::int8_t x = static_cast<std::int8_t>(v);
+    __builtin_memcpy(p, &x, 1);
+    break;
+  }
+  case image_format::r8g8b8a8_uint: {
+    std::uint8_t x = static_cast<std::uint8_t>(v);
+    __builtin_memcpy(p, &x, 1);
+    break;
+  }
+  case image_format::r16g16b16a16_sint: {
+    std::int16_t x = static_cast<std::int16_t>(v);
+    __builtin_memcpy(p, &x, 2);
+    break;
+  }
+  case image_format::r16g16b16a16_uint: {
+    std::uint16_t x = static_cast<std::uint16_t>(v);
+    __builtin_memcpy(p, &x, 2);
+    break;
+  }
+  case image_format::r32b32g32a32_sint: {
+    std::int32_t x = static_cast<std::int32_t>(v);
+    __builtin_memcpy(p, &x, 4);
+    break;
+  }
+  case image_format::r32b32g32a32_uint: {
+    std::uint32_t x = static_cast<std::uint32_t>(v);
+    __builtin_memcpy(p, &x, 4);
+    break;
+  }
+  case image_format::r16b16g16a16_sfloat: {
+    std::uint16_t x = image_float_to_half(static_cast<float>(v));
+    __builtin_memcpy(p, &x, 2);
+    break;
+  }
+  case image_format::r32g32b32a32_sfloat: {
+    float x = static_cast<float>(v);
+    __builtin_memcpy(p, &x, 4);
+    break;
+  }
   }
 }
 
@@ -300,7 +357,8 @@ DataT image_read_texel(const image_storage &s, std::size_t idx) {
   DataT out;
   for (int c = 0; c < 4; ++c) {
     if constexpr (std::is_same_v<E, half>)
-      out[c] = static_cast<E>(static_cast<float>(image_load_channel(s, idx, c)));
+      out[c] =
+          static_cast<E>(static_cast<float>(image_load_channel(s, idx, c)));
     else
       out[c] = static_cast<E>(image_load_channel(s, idx, c));
   }
@@ -312,7 +370,8 @@ void image_write_texel(image_storage &s, std::size_t idx, const DataT &v) {
   using E = typename DataT::element_type;
   for (int c = 0; c < 4; ++c) {
     if constexpr (std::is_same_v<E, half>)
-      image_store_channel(s, idx, c, static_cast<double>(static_cast<float>(v[c])));
+      image_store_channel(s, idx, c,
+                          static_cast<double>(static_cast<float>(v[c])));
     else
       image_store_channel(s, idx, c, static_cast<double>(v[c]));
   }
@@ -345,7 +404,8 @@ inline long long image_address(long long i, long long n, addressing_mode m) {
   case addressing_mode::mirrored_repeat: {
     long long p = 2 * n;
     i %= p;
-    if (i < 0) i += p;
+    if (i < 0)
+      i += p;
     return i < n ? i : p - 1 - i;
   }
   case addressing_mode::clamp:
@@ -377,7 +437,7 @@ inline void image_check_index(std::size_t idx) {
     throw sycl::exception(make_error_code(errc::invalid),
                           "image coordinate out of range");
 }
-}
+} // namespace detail
 
 template <typename DataT, int Dimensions, access_mode AccessMode,
           image_target AccessTarget = image_target::device>
@@ -386,16 +446,16 @@ class unsampled_image_accessor {
   range<Dimensions> r_;
 
 public:
-  using value_type = std::conditional_t<AccessMode == access_mode::read,
-                                        const DataT, DataT>;
+  using value_type =
+      std::conditional_t<AccessMode == access_mode::read, const DataT, DataT>;
   using reference = value_type &;
   using const_reference = const DataT &;
 
   unsampled_image_accessor() = default;
   template <typename ImageT,
-            typename = std::enable_if_t<!std::is_same_v<std::decay_t<ImageT>, unsampled_image_accessor>>>
-  unsampled_image_accessor(ImageT &image, handler &,
-                           const property_list & = {})
+            typename = std::enable_if_t<!std::is_same_v<
+                std::decay_t<ImageT>, unsampled_image_accessor>>>
+  unsampled_image_accessor(ImageT &image, handler &, const property_list & = {})
       : st_(image.paras_storage()), r_(image.get_range()) {}
   template <typename ImageT, typename TagT>
   unsampled_image_accessor(ImageT &image, handler &h, TagT,
@@ -406,7 +466,8 @@ public:
   bool empty() const noexcept { return size() == 0; }
   template <typename PropT> bool has_property() const noexcept { return false; }
   template <typename PropT> PropT get_property() const {
-    throw sycl::exception(make_error_code(errc::invalid), "property not present");
+    throw sycl::exception(make_error_code(errc::invalid),
+                          "property not present");
   }
 
   template <typename CoordT> DataT read(const CoordT &coords) const {
@@ -441,14 +502,15 @@ class host_unsampled_image_accessor {
   range<Dimensions> r_;
 
 public:
-  using value_type = std::conditional_t<AccessMode == access_mode::read,
-                                        const DataT, DataT>;
+  using value_type =
+      std::conditional_t<AccessMode == access_mode::read, const DataT, DataT>;
   using reference = value_type &;
   using const_reference = const DataT &;
 
   host_unsampled_image_accessor() = default;
   template <typename ImageT,
-            typename = std::enable_if_t<!std::is_same_v<std::decay_t<ImageT>, host_unsampled_image_accessor>>>
+            typename = std::enable_if_t<!std::is_same_v<
+                std::decay_t<ImageT>, host_unsampled_image_accessor>>>
   host_unsampled_image_accessor(ImageT &image, const property_list & = {})
       : st_(image.paras_storage()), r_(image.get_range()) {}
   template <typename ImageT, typename TagT>
@@ -460,7 +522,8 @@ public:
   bool empty() const noexcept { return size() == 0; }
   template <typename PropT> bool has_property() const noexcept { return false; }
   template <typename PropT> PropT get_property() const {
-    throw sycl::exception(make_error_code(errc::invalid), "property not present");
+    throw sycl::exception(make_error_code(errc::invalid),
+                          "property not present");
   }
 
   template <typename CoordT> DataT read(const CoordT &coords) const noexcept {
@@ -500,8 +563,8 @@ public:
   using const_reference = const DataT &;
 
   sampled_image_accessor() = default;
-  template <typename ImageT,
-            typename = std::enable_if_t<!std::is_same_v<std::decay_t<ImageT>, sampled_image_accessor>>>
+  template <typename ImageT, typename = std::enable_if_t<!std::is_same_v<
+                                 std::decay_t<ImageT>, sampled_image_accessor>>>
   sampled_image_accessor(ImageT &image, handler &, const property_list & = {})
       : st_(image.paras_storage()), r_(image.get_range()),
         smp_(image.paras_sampler()) {}
@@ -514,7 +577,8 @@ public:
   bool empty() const noexcept { return size() == 0; }
   template <typename PropT> bool has_property() const noexcept { return false; }
   template <typename PropT> PropT get_property() const {
-    throw sycl::exception(make_error_code(errc::invalid), "property not present");
+    throw sycl::exception(make_error_code(errc::invalid),
+                          "property not present");
   }
 
   template <typename CoordT> DataT read(const CoordT &coords) const noexcept {
@@ -545,7 +609,8 @@ public:
 
   host_sampled_image_accessor() = default;
   template <typename ImageT,
-            typename = std::enable_if_t<!std::is_same_v<std::decay_t<ImageT>, host_sampled_image_accessor>>>
+            typename = std::enable_if_t<!std::is_same_v<
+                std::decay_t<ImageT>, host_sampled_image_accessor>>>
   host_sampled_image_accessor(ImageT &image, const property_list & = {})
       : st_(image.paras_storage()), r_(image.get_range()),
         smp_(image.paras_sampler()) {}
@@ -554,7 +619,8 @@ public:
   bool empty() const noexcept { return size() == 0; }
   template <typename PropT> bool has_property() const noexcept { return false; }
   template <typename PropT> PropT get_property() const {
-    throw sycl::exception(make_error_code(errc::invalid), "property not present");
+    throw sycl::exception(make_error_code(errc::invalid),
+                          "property not present");
   }
 
   template <typename CoordT> DataT read(const CoordT &coords) const noexcept {
@@ -581,7 +647,8 @@ class unsampled_image {
 public:
   unsampled_image(image_format format, const range<Dimensions> &rangeRef,
                   const property_list &propList = {})
-      : st_(std::make_shared<detail::image_storage>(format, rangeRef.size(), nullptr)),
+      : st_(std::make_shared<detail::image_storage>(format, rangeRef.size(),
+                                                    nullptr)),
         r_(rangeRef), props_(propList) {}
   unsampled_image(image_format format, const range<Dimensions> &rangeRef,
                   AllocatorT, const property_list &propList = {})
@@ -589,7 +656,8 @@ public:
   unsampled_image(void *hostPointer, image_format format,
                   const range<Dimensions> &rangeRef,
                   const property_list &propList = {})
-      : st_(std::make_shared<detail::image_storage>(format, rangeRef.size(), hostPointer)),
+      : st_(std::make_shared<detail::image_storage>(format, rangeRef.size(),
+                                                    hostPointer)),
         r_(rangeRef), props_(propList) {}
   unsampled_image(void *hostPointer, image_format format,
                   const range<Dimensions> &rangeRef, AllocatorT,
@@ -597,12 +665,14 @@ public:
       : unsampled_image(hostPointer, format, rangeRef, propList) {}
   template <int D = Dimensions, typename = std::enable_if_t<(D > 1)>>
   unsampled_image(image_format format, const range<Dimensions> &rangeRef,
-                  const range<Dimensions - 1> &, const property_list &propList = {})
+                  const range<Dimensions - 1> &,
+                  const property_list &propList = {})
       : unsampled_image(format, rangeRef, propList) {}
   template <int D = Dimensions, typename = std::enable_if_t<(D > 1)>>
   unsampled_image(void *hostPointer, image_format format,
                   const range<Dimensions> &rangeRef,
-                  const range<Dimensions - 1> &, const property_list &propList = {})
+                  const range<Dimensions - 1> &,
+                  const property_list &propList = {})
       : unsampled_image(hostPointer, format, rangeRef, propList) {}
   unsampled_image(std::shared_ptr<void> &hostPointer, image_format format,
                   const range<Dimensions> &rangeRef,
@@ -634,19 +704,22 @@ public:
   void set_write_back(bool = true) {}
 
   template <typename DataT,
-            access_mode AccessMode = (std::is_const_v<DataT> ? access_mode::read
-                                                             : access_mode::read_write),
+            access_mode AccessMode = (std::is_const_v<DataT>
+                                          ? access_mode::read
+                                          : access_mode::read_write),
             image_target AccessTarget = image_target::device>
   unsampled_image_accessor<DataT, Dimensions, AccessMode, AccessTarget>
   get_access(handler &cgh, const property_list &p = {}) {
     return {*this, cgh, p};
   }
   template <typename DataT,
-            access_mode AccessMode = (std::is_const_v<DataT> ? access_mode::read
-                                                             : access_mode::read_write)>
+            access_mode AccessMode = (std::is_const_v<DataT>
+                                          ? access_mode::read
+                                          : access_mode::read_write)>
   host_unsampled_image_accessor<DataT, Dimensions, AccessMode>
   get_host_access(const property_list &p = {}) {
-    return host_unsampled_image_accessor<DataT, Dimensions, AccessMode>(*this, p);
+    return host_unsampled_image_accessor<DataT, Dimensions, AccessMode>(*this,
+                                                                        p);
   }
 
   friend bool operator==(const unsampled_image &a, const unsampled_image &b) {
@@ -675,7 +748,8 @@ public:
   template <int D = Dimensions, typename = std::enable_if_t<(D > 1)>>
   sampled_image(const void *hostPointer, image_format format,
                 image_sampler sampler, const range<Dimensions> &rangeRef,
-                const range<Dimensions - 1> &, const property_list &propList = {})
+                const range<Dimensions - 1> &,
+                const property_list &propList = {})
       : sampled_image(hostPointer, format, sampler, rangeRef, propList) {}
   sampled_image(std::shared_ptr<const void> &hostPointer, image_format format,
                 image_sampler sampler, const range<Dimensions> &rangeRef,
@@ -714,7 +788,7 @@ public:
   image_sampler paras_sampler() const { return smp_; }
 };
 
-}
+} // namespace sycl
 
 namespace std {
 template <int D, typename A> struct hash<sycl::unsampled_image<D, A>> {
@@ -729,28 +803,32 @@ template <int D, typename A> struct hash<sycl::sampled_image<D, A>> {
 };
 template <typename T, int D, sycl::access_mode M, sycl::image_target Tg>
 struct hash<sycl::unsampled_image_accessor<T, D, M, Tg>> {
-  size_t operator()(const sycl::unsampled_image_accessor<T, D, M, Tg> &a) const noexcept {
+  size_t operator()(
+      const sycl::unsampled_image_accessor<T, D, M, Tg> &a) const noexcept {
     return std::hash<const void *>()(a.paras_id());
   }
 };
 template <typename T, int D, sycl::image_target Tg>
 struct hash<sycl::sampled_image_accessor<T, D, Tg>> {
-  size_t operator()(const sycl::sampled_image_accessor<T, D, Tg> &a) const noexcept {
+  size_t
+  operator()(const sycl::sampled_image_accessor<T, D, Tg> &a) const noexcept {
     return std::hash<const void *>()(a.paras_id());
   }
 };
 template <typename T, int D, sycl::access_mode M>
 struct hash<sycl::host_unsampled_image_accessor<T, D, M>> {
-  size_t operator()(const sycl::host_unsampled_image_accessor<T, D, M> &a) const noexcept {
+  size_t operator()(
+      const sycl::host_unsampled_image_accessor<T, D, M> &a) const noexcept {
     return std::hash<const void *>()(a.paras_id());
   }
 };
 template <typename T, int D>
 struct hash<sycl::host_sampled_image_accessor<T, D>> {
-  size_t operator()(const sycl::host_sampled_image_accessor<T, D> &a) const noexcept {
+  size_t
+  operator()(const sycl::host_sampled_image_accessor<T, D> &a) const noexcept {
     return std::hash<const void *>()(a.paras_id());
   }
 };
-}
+} // namespace std
 
 #endif

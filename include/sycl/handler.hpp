@@ -82,7 +82,8 @@ template <int D, typename Func> struct hierarchical_kernel {
   }
 };
 template <int D, typename Func>
-PARAS_KERNEL_HD void hierarchical_nd_kernel<D, Func>::operator()(nd_item<D> it) const {
+PARAS_KERNEL_HD void
+hierarchical_nd_kernel<D, Func>::operator()(nd_item<D> it) const {
   hierarchical_kernel<D, Func>{f, groups, local}(it.get_global_id());
 }
 template <typename Func> struct single_task_kernel {
@@ -95,18 +96,19 @@ template <typename Func> struct single_task_kernel {
       f();
   }
 };
-}
-
+} // namespace detail
 
 namespace detail {
 inline void buffer_mirror_update_host(const void *p);
 template <typename AccT> inline void paras_update_host(const AccT &acc) {
-  if constexpr (std::is_convertible_v<decltype(acc.get_pointer()), const void *>)
+  if constexpr (std::is_convertible_v<decltype(acc.get_pointer()),
+                                      const void *>)
     buffer_mirror_update_host(static_cast<const void *>(acc.get_pointer()));
   else
-    buffer_mirror_update_host(static_cast<const void *>(acc.get_pointer().get()));
+    buffer_mirror_update_host(
+        static_cast<const void *>(acc.get_pointer().get()));
 }
-}
+} // namespace detail
 
 class handler {
   threadpool *pool_;
@@ -136,10 +138,12 @@ public:
     parallel_for<KernelName, Func, 3>(r, f);
   }
 
-  template <typename KernelName = void, int dim, typename First, typename... Rest,
+  template <typename KernelName = void, int dim, typename First,
+            typename... Rest,
             typename = std::enable_if_t<detail::is_reduction_v<First>>>
   void parallel_for(range<dim> r, First &&first, Rest &&...rest);
-  template <typename KernelName = void, int dim, typename First, typename... Rest,
+  template <typename KernelName = void, int dim, typename First,
+            typename... Rest,
             typename = std::enable_if_t<detail::is_reduction_v<First>>>
   void parallel_for(const nd_range<dim> &r, First &&first, Rest &&...rest);
   device paras_reduction_device() const;
@@ -168,8 +172,8 @@ public:
     }
 #endif
     parallel_for<KernelName>(
-        numWorkGroups,
-        detail::hierarchical_kernel<Dim, Func>{f, numWorkGroups, workGroupSize});
+        numWorkGroups, detail::hierarchical_kernel<Dim, Func>{f, numWorkGroups,
+                                                              workGroupSize});
   }
 
   template <typename KernelName = void, typename Func>
@@ -184,8 +188,9 @@ public:
     result_ = event::paras_async(promise->get_future().share(), deps_);
     auto state = result_.paras_state();
     detail::all_host_tasks().add(result_);
-    std::thread([deps = std::move(deps), sync_gpu, fn = std::decay_t<FunctorT>(
-                                   std::forward<FunctorT>(hostFunction)),
+    std::thread([deps = std::move(deps), sync_gpu,
+                 fn = std::decay_t<FunctorT>(
+                     std::forward<FunctorT>(hostFunction)),
                  promise, state, pool = static_cast<void *>(pool_)]() mutable {
       detail::tl_in_host_task = true;
       sycl::event::wait(deps);
@@ -311,8 +316,7 @@ public:
   template <typename T> void copy(const T *src, T *dest, std::size_t count) {
     memcpy(dest, src, count * sizeof(T));
   }
-  template <typename T>
-  void fill(T *ptr, const T &pattern, std::size_t count) {
+  template <typename T> void fill(T *ptr, const T &pattern, std::size_t count) {
     const T value = pattern;
     parallel_for<detail::paras_internal_kernel>(
         range<1>(count), [=](id<1> i) { ptr[i[0]] = value; });
@@ -410,7 +414,8 @@ public:
     return aligned_offset;
   }
 
-  template <class T> std::size_t legacy_local_alloc_offset(std::size_t elements) {
+  template <class T>
+  std::size_t legacy_local_alloc_offset(std::size_t elements) {
     const bool had = has_local_acc_;
     const std::size_t off = local_alloc_offset<T>(elements);
     has_local_acc_ = had;
@@ -449,7 +454,7 @@ public:
       async_mode_ = false;
       throw;
     }
-    paras_gpu_command_enqueued( true);
+    paras_gpu_command_enqueued(true);
   }
 
 private:

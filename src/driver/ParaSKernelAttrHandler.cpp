@@ -133,8 +133,7 @@ bool specifierAt(const llvm::StringRef text, unsigned pos, AttrSpan &span) {
           return false;
         span.begin = pos;
         span.end = i + 1;
-        const std::string body =
-            text.substr(pos + 2, i - 1 - (pos + 2)).str();
+        const std::string body = text.substr(pos + 2, i - 1 - (pos + 2)).str();
         span.props.clear();
         return parseSpecifier(body, span.props);
       }
@@ -272,7 +271,8 @@ std::string calleeMemberName(const clang::CallExpr *CE) {
   const clang::Expr *callee = CE->getCallee()->IgnoreParenImpCasts();
   if (const auto *ME = llvm::dyn_cast<clang::MemberExpr>(callee))
     return ME->getMemberNameInfo().getAsString();
-  if (const auto *DME = llvm::dyn_cast<clang::CXXDependentScopeMemberExpr>(callee))
+  if (const auto *DME =
+          llvm::dyn_cast<clang::CXXDependentScopeMemberExpr>(callee))
     return DME->getMemberNameInfo().getAsString();
   if (const auto *UME = llvm::dyn_cast<clang::UnresolvedMemberExpr>(callee))
     return UME->getMemberNameInfo().getAsString();
@@ -290,9 +290,9 @@ public:
   bool shouldVisitImplicitCode() const { return false; }
 
   bool VisitVarDecl(clang::VarDecl *VD) {
-    if (!gpu || !VD || !VD->isConstexpr() || !VD->getType()->isReferenceType() ||
-        !VD->isLocalVarDecl() || VD->isStaticLocal() ||
-        llvm::isa<clang::ParmVarDecl>(VD))
+    if (!gpu || !VD || !VD->isConstexpr() ||
+        !VD->getType()->isReferenceType() || !VD->isLocalVarDecl() ||
+        VD->isStaticLocal() || llvm::isa<clang::ParmVarDecl>(VD))
       return true;
     if (const auto *FD = llvm::dyn_cast_or_null<clang::FunctionDecl>(
             VD->getParentFunctionOrMethod()))
@@ -331,8 +331,8 @@ public:
     auto specs = specifiersBefore(text, off);
     if (specs.empty())
       specs = specifiersFrom(text, off);
-    const bool usesHalf = MD->doesThisDeclarationHaveABody() &&
-                          bodyUsesHalf(MD->getBody());
+    const bool usesHalf =
+        MD->doesThisDeclarationHaveABody() && bodyUsesHalf(MD->getBody());
     if (MD != declMD)
       specs.clear();
     if (specs.empty() && !usesHalf)
@@ -344,8 +344,8 @@ public:
           entry.props.end())
         entry.props.push_back(kFp16Prop);
       if (entry.insertAt.isInvalid())
-        entry.insertAt = SM.getComposedLoc(
-            fid, specs.empty() ? off : specs.front().begin);
+        entry.insertAt =
+            SM.getComposedLoc(fid, specs.empty() ? off : specs.front().begin);
     }
     for (const auto &sp : specs) {
       if (!done.insert(SM.getComposedLoc(fid, sp.begin)).second)
@@ -373,9 +373,11 @@ public:
       return true;
     last = last->IgnoreImplicit();
     while (true) {
-      if (const auto *MT = llvm::dyn_cast<clang::MaterializeTemporaryExpr>(last))
+      if (const auto *MT =
+              llvm::dyn_cast<clang::MaterializeTemporaryExpr>(last))
         last = MT->getSubExpr()->IgnoreImplicit();
-      else if (const auto *BT = llvm::dyn_cast<clang::CXXBindTemporaryExpr>(last))
+      else if (const auto *BT =
+                   llvm::dyn_cast<clang::CXXBindTemporaryExpr>(last))
         last = BT->getSubExpr()->IgnoreImplicit();
       else if (const auto *CC = llvm::dyn_cast<clang::CXXConstructExpr>(last);
                CC && CC->getNumArgs() == 1)
@@ -395,9 +397,8 @@ public:
     clang::SourceLocation from = LE->getIntroducerRange().getEnd();
     if (const clang::TypeSourceInfo *TSI =
             LE->getCallOperator()->getTypeSourceInfo())
-      if (auto FTL = TSI->getTypeLoc()
-                         .IgnoreParens()
-                         .getAs<clang::FunctionTypeLoc>())
+      if (auto FTL =
+              TSI->getTypeLoc().IgnoreParens().getAs<clang::FunctionTypeLoc>())
         if (FTL.getRParenLoc().isValid())
           from = FTL.getRParenLoc();
     clang::SourceLocation to = body->getLBracLoc();
@@ -450,7 +451,7 @@ public:
       removeChars(fid, sp.begin, sp.end - sp.begin);
     }
     rw.InsertTextBefore(lb, "::sycl::detail::with_kernel_props<" +
-                            propsList(props) + ">(");
+                                propsList(props) + ">(");
     rw.InsertTextAfterToken(le, ")");
     return true;
   }
@@ -465,14 +466,17 @@ public:
     unsigned ob, oe, of, ot;
     if (!userFileLoc(sb, fid, ob) || !userFileLoc(se, fid2, oe) ||
         !userFileLoc(sf, fid3, of) || !userFileLoc(st, fid4, ot) ||
-        fid != fid2 || fid != fid3 || fid != fid4 || !(ob < of && of < ot && ot <= oe))
+        fid != fid2 || fid != fid3 || fid != fid4 ||
+        !(ob < of && of < ot && ot <= oe))
       return true;
     const llvm::StringRef def = SM.getBufferData(fid);
     const std::string param = trim(def.substr(of + 1, ot - of - 1).str());
     if (param.empty() ||
-        !std::all_of(param.begin(), param.end(), [](char c) {
-          return std::isalnum(static_cast<unsigned char>(c)) || c == '_';
-        }) ||
+        !std::all_of(param.begin(), param.end(),
+                     [](char c) {
+                       return std::isalnum(static_cast<unsigned char>(c)) ||
+                              c == '_';
+                     }) ||
         std::isdigit(static_cast<unsigned char>(param[0])) ||
         param == "mutable" || param == "constexpr" || param == "noexcept")
       return true;
@@ -488,7 +492,8 @@ public:
         ifid != ifid2 || ie <= ib)
       return true;
     const llvm::StringRef itext = SM.getBufferData(ifid);
-    const auto specs = scanRange(itext, ib, std::min<unsigned>(ie + 1, itext.size()));
+    const auto specs =
+        scanRange(itext, ib, std::min<unsigned>(ie + 1, itext.size()));
     bool ok = true;
     for (const auto &sp : specs)
       ok = ok && !sp.props.empty();
@@ -497,8 +502,8 @@ public:
 
     const clang::SourceLocation defKey = SM.getComposedLoc(fid, ob);
     if (macroLambdas.insert(defKey).second) {
-      const unsigned pb = of + 1 + static_cast<unsigned>(
-                                       def.substr(of + 1).find(param));
+      const unsigned pb =
+          of + 1 + static_cast<unsigned>(def.substr(of + 1).find(param));
       removeChars(fid, pb, static_cast<unsigned>(param.size()));
       rw.InsertTextBefore(defKey, "::sycl::detail::with_kernel_props_fn<void " +
                                       param + ">(");
@@ -525,9 +530,9 @@ public:
     for (auto &kv : classProps) {
       if (kv.second.insertAt.isInvalid() || kv.second.props.empty())
         continue;
-      rw.InsertTextBefore(kv.second.insertAt,
-                          "using paras_kernel_props = " +
-                              propsList(kv.second.props) + "; ");
+      rw.InsertTextBefore(
+          kv.second.insertAt,
+          "using paras_kernel_props = " + propsList(kv.second.props) + "; ");
     }
   }
 
@@ -535,7 +540,8 @@ private:
   std::vector<std::string> specConstantsIn(clang::Stmt *body) {
     struct Finder : clang::RecursiveASTVisitor<Finder> {
       std::vector<const clang::TemplateArgumentLoc *> args;
-      std::vector<std::pair<const clang::TemplateArgumentLoc *, unsigned>> lists;
+      std::vector<std::pair<const clang::TemplateArgumentLoc *, unsigned>>
+          lists;
       void take(llvm::StringRef name, const clang::TemplateArgumentLoc *a,
                 unsigned n) {
         if (name == "get_specialization_constant" && a && n == 1)
@@ -547,7 +553,8 @@ private:
                E->getNumTemplateArgs());
         return true;
       }
-      bool VisitCXXDependentScopeMemberExpr(clang::CXXDependentScopeMemberExpr *E) {
+      bool
+      VisitCXXDependentScopeMemberExpr(clang::CXXDependentScopeMemberExpr *E) {
         if (E->hasExplicitTemplateArgs())
           take(E->getMemberNameInfo().getAsString(), E->getTemplateArgs(),
                E->getNumTemplateArgs());
@@ -568,10 +575,10 @@ private:
       clang::SourceLocation e = SM.getSpellingLoc(r.getEnd());
       if (b.isInvalid() || e.isInvalid() || SM.getFileID(b) != SM.getFileID(e))
         continue;
-      const std::string t =
-          clang::Lexer::getSourceText(clang::CharSourceRange::getTokenRange(b, e),
-                                      SM, ctx.getLangOpts())
-              .str();
+      const std::string t = clang::Lexer::getSourceText(
+                                clang::CharSourceRange::getTokenRange(b, e), SM,
+                                ctx.getLangOpts())
+                                .str();
       if (t.empty() || std::find(out.begin(), out.end(), t) != out.end())
         continue;
       out.push_back(t);
@@ -645,7 +652,8 @@ public:
     const std::string cls = MD->getParent()->getQualifiedNameAsString();
     if (cls != "sycl::handler" && cls != "sycl::queue")
       return true;
-    const clang::TemplateArgumentList *targs = FD->getTemplateSpecializationArgs();
+    const clang::TemplateArgumentList *targs =
+        FD->getTemplateSpecializationArgs();
     if (!targs || targs->size() == 0 ||
         targs->get(0).getKind() != clang::TemplateArgument::Type)
       return true;
@@ -704,8 +712,8 @@ public:
              list + "});\n";
     if (!slist.empty())
       out += "static const bool paras_kreq_" + std::to_string(counter++) +
-             " = ::sycl::detail::paras_add_kernel_spec_uses<" + kname +
-             ">({" + slist + "});\n";
+             " = ::sycl::detail::paras_add_kernel_spec_uses<" + kname + ">({" +
+             slist + "});\n";
     return true;
   }
 
@@ -715,7 +723,8 @@ public:
     const clang::FileID main = SM.getMainFileID();
     rw.InsertTextAfter(SM.getLocForEndOfFile(main),
                        "\n// ParaS: optional features used by instantiated "
-                       "kernels\n" + out);
+                       "kernels\n" +
+                           out);
   }
 
 private:
@@ -749,7 +758,8 @@ private:
       return false;
     if (const auto *spec =
             llvm::dyn_cast<clang::ClassTemplateSpecializationDecl>(RD)) {
-      for (const clang::TemplateArgument &a : spec->getTemplateArgs().asArray()) {
+      for (const clang::TemplateArgument &a :
+           spec->getTemplateArgs().asArray()) {
         if (a.getKind() == clang::TemplateArgument::Type) {
           if (!nameable(a.getAsType(), depth + 1))
             return false;
@@ -764,7 +774,8 @@ private:
     return true;
   }
 
-  void declaredAspects(const clang::FunctionDecl *FD, std::set<std::string> &out) {
+  void declaredAspects(const clang::FunctionDecl *FD,
+                       std::set<std::string> &out) {
     std::vector<const clang::FunctionDecl *> decls;
     if (const clang::FunctionTemplateDecl *ftd = FD->getPrimaryTemplate()) {
       for (const clang::RedeclarableTemplateDecl *r : ftd->redecls())
@@ -772,7 +783,8 @@ private:
           if (f->getTemplatedDecl())
             decls.push_back(f->getTemplatedDecl());
     } else {
-      const clang::FunctionDecl *pattern = FD->getTemplateInstantiationPattern();
+      const clang::FunctionDecl *pattern =
+          FD->getTemplateInstantiationPattern();
       for (const clang::FunctionDecl *r : (pattern ? pattern : FD)->redecls())
         decls.push_back(r);
     }
@@ -841,14 +853,16 @@ private:
               FD->getTemplateSpecializationArgs();
           if (!ftd || !targs)
             continue;
-          const clang::TemplateParameterList *tpl = ftd->getTemplateParameters();
+          const clang::TemplateParameterList *tpl =
+              ftd->getTemplateParameters();
           for (unsigned i = 0; i < tpl->size() && i < targs->size(); ++i) {
             const clang::NamedDecl *p = tpl->getParam(i);
             if (p && p->getNameAsString() == a &&
                 targs->get(i).getKind() == clang::TemplateArgument::Integral)
-              out.insert("static_cast<::sycl::aspect>(" +
-                         std::to_string(targs->get(i).getAsIntegral().getExtValue()) +
-                         ")");
+              out.insert(
+                  "static_cast<::sycl::aspect>(" +
+                  std::to_string(targs->get(i).getAsIntegral().getExtValue()) +
+                  ")");
           }
         }
       }
@@ -919,7 +933,7 @@ private:
           clang::PrintingPolicy pp(ctx.getLangOpts());
           pp.SuppressTagKeyword = true;
           pp.FullyQualifiedName = true;
-          vd->getNameForDiagnostic(os, pp,  true);
+          vd->getNameForDiagnostic(os, pp, true);
           os.flush();
           specOut->insert("&::" + name);
         }
@@ -936,7 +950,7 @@ private:
   int counter = 0;
 };
 
-}
+} // namespace
 
 namespace paras {
 void rewriteKernelAttributes(clang::ASTContext &ctx, clang::Rewriter &rw,
@@ -948,4 +962,4 @@ void rewriteKernelAttributes(clang::ASTContext &ctx, clang::Rewriter &rw,
   u.TraverseDecl(ctx.getTranslationUnitDecl());
   u.finish();
 }
-}
+} // namespace paras

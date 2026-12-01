@@ -57,8 +57,10 @@ private:
 
 namespace detail {
 #if PARAS_GPU_BACKEND
-template <auto &SpecName> __attribute__((device, used)) char paras_spec_const_tag;
-template <auto &SpecName> PARAS_KERNEL_HD inline unsigned long long spec_const_hash() {
+template <auto &SpecName>
+__attribute__((device, used)) char paras_spec_const_tag;
+template <auto &SpecName>
+PARAS_KERNEL_HD inline unsigned long long spec_const_hash() {
   const char *s =
       __builtin_get_device_side_mangled_name(paras_spec_const_tag<SpecName>);
   unsigned long long h = 1469598103934665603ull;
@@ -67,7 +69,8 @@ template <auto &SpecName> PARAS_KERNEL_HD inline unsigned long long spec_const_h
   return h;
 }
 #else
-template <auto &SpecName> PARAS_KERNEL_HD constexpr unsigned long long spec_const_hash() {
+template <auto &SpecName>
+PARAS_KERNEL_HD constexpr unsigned long long spec_const_hash() {
   constexpr const char *s = __PRETTY_FUNCTION__;
   unsigned long long h = 1469598103934665603ull;
   for (const char *c = s; *c; ++c)
@@ -192,7 +195,8 @@ inline void spec_const_fill_blob(spec_const_blob &b) {
   b.count = 0;
   b.used = 0;
   std::lock_guard<std::mutex> lock(spec_const_mutex());
-  std::vector<const std::pair<const void *const, std::vector<unsigned char>> *> order;
+  std::vector<const std::pair<const void *const, std::vector<unsigned char>> *>
+      order;
   order.reserve(spec_const_store().size());
   for (const auto &kv : spec_const_store())
     order.push_back(&kv);
@@ -207,7 +211,8 @@ inline void spec_const_fill_blob(spec_const_blob &b) {
     const auto &kv = *kvp;
     auto key = spec_const_keys().find(kv.first);
     const unsigned n = static_cast<unsigned>(kv.second.size());
-    if (key == spec_const_keys().end() || b.count == spec_const_blob::max_entries ||
+    if (key == spec_const_keys().end() ||
+        b.count == spec_const_blob::max_entries ||
         b.used + n > spec_const_blob::max_bytes)
       continue;
     b.e[b.count] = {key->second, b.used, n};
@@ -216,14 +221,14 @@ inline void spec_const_fill_blob(spec_const_blob &b) {
     ++b.count;
   }
 }
-}
+} // namespace detail
 
 #if PARAS_GPU_BACKEND
 namespace detail {
 namespace {
 __attribute__((device)) spec_const_blob paras_spec_const_table;
 bool paras_spec_const_table_read = false;
-}
+} // namespace
 #ifdef __CLANG_RDC__
 inline std::vector<const void *> &spec_const_tables() {
   static std::vector<const void *> tables;
@@ -246,8 +251,8 @@ inline int paras_spec_const_table_note_reader() {
 template <auto &SpecName>
 [[maybe_unused]] const int paras_spec_const_table_registered =
     paras_spec_const_table_note_reader();
-}
-}
+} // namespace
+} // namespace detail
 #endif
 
 class kernel_handler {
@@ -261,7 +266,8 @@ public:
     constexpr T dflt = SpecName.paras_default();
     const unsigned long long key = detail::spec_const_hash<SpecName>();
     const detail::spec_const_blob &b = detail::paras_spec_const_table;
-    for (unsigned i = 0; i < b.count && i < detail::spec_const_blob::max_entries; ++i)
+    for (unsigned i = 0;
+         i < b.count && i < detail::spec_const_blob::max_entries; ++i)
       if (b.e[i].hash == key && b.e[i].size == sizeof(T)) {
         T value = dflt;
         __builtin_memcpy(static_cast<void *>(&value), b.data + b.e[i].offset,
@@ -286,8 +292,8 @@ PARAS_KERNEL_HD inline void invoke_with_kh(const Func &f, const Arg &arg) {
   else
     f(arg);
 }
-}
+} // namespace detail
 
-}
+} // namespace sycl
 
 #endif

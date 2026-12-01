@@ -63,7 +63,7 @@ std::string find_clangxx(const char *argv0) {
 namespace {
 constexpr int kJobSignals[] = {SIGHUP, SIGINT, SIGQUIT};
 bool ignoredAtStart[sizeof(kJobSignals) / sizeof(kJobSignals[0])] = {};
-}
+} // namespace
 
 void remember_ignored_signals() {
   for (unsigned i = 0; i < sizeof(kJobSignals) / sizeof(kJobSignals[0]); ++i) {
@@ -129,8 +129,8 @@ int executor(std::vector<std::string> command,
     back_end = bkend_target[0];
     tar_arch = bkend_target[1];
     std::vector<std::string> prefix;
-    const bool rdc = std::find(command.begin(), command.end(), "-fgpu-rdc") !=
-                     command.end();
+    const bool rdc =
+        std::find(command.begin(), command.end(), "-fgpu-rdc") != command.end();
     if (bkend_target[3] == "is_link_only" && rdc) {
       prefix.push_back("--offload-arch=" + tar_arch);
       if (back_end == "hip") {

@@ -47,8 +47,19 @@ namespace sycl {
 class handler;
 
 enum class stream_manipulator {
-  dec, hex, oct, noshowbase, showbase, noshowpos, showpos, endl, flush,
-  fixed, scientific, hexfloat, defaultfloat
+  dec,
+  hex,
+  oct,
+  noshowbase,
+  showbase,
+  noshowpos,
+  showpos,
+  endl,
+  flush,
+  fixed,
+  scientific,
+  hexfloat,
+  defaultfloat
 };
 
 inline constexpr stream_manipulator dec = stream_manipulator::dec;
@@ -67,8 +78,12 @@ inline constexpr stream_manipulator defaultfloat =
     stream_manipulator::defaultfloat;
 
 namespace detail {
-struct stream_precision_manipulator { int precision; };
-struct stream_width_manipulator { int width; };
+struct stream_precision_manipulator {
+  int precision;
+};
+struct stream_width_manipulator {
+  int width;
+};
 
 struct stream_format {
   int base = 10;
@@ -98,20 +113,23 @@ inline stream_host_buffer &stream_host() {
   return b;
 }
 #endif
-}
+} // namespace detail
 
-PARAS_KERNEL_HD inline detail::stream_precision_manipulator setprecision(int precision) {
+PARAS_KERNEL_HD inline detail::stream_precision_manipulator
+setprecision(int precision) {
   return {precision};
 }
-PARAS_KERNEL_HD inline detail::stream_width_manipulator setw(int width) { return {width}; }
+PARAS_KERNEL_HD inline detail::stream_width_manipulator setw(int width) {
+  return {width};
+}
 
 class stream {
   std::size_t size_ = 0;
   std::size_t work_item_size_ = 0;
 
 public:
-  stream(std::size_t totalBufferSize, std::size_t workItemBufferSize,
-         handler &, const property_list &propList = {})
+  stream(std::size_t totalBufferSize, std::size_t workItemBufferSize, handler &,
+         const property_list &propList = {})
       : size_(totalBufferSize), work_item_size_(workItemBufferSize) {
     (void)propList;
   }
@@ -125,9 +143,7 @@ public:
     return work_item_size_;
   }
 
-  template <typename PropT> bool has_property() const noexcept {
-    return false;
-  }
+  template <typename PropT> bool has_property() const noexcept { return false; }
   template <typename PropT> PropT get_property() const {
     throw sycl::exception(make_error_code(errc::invalid),
                           "stream: property not present");
@@ -136,9 +152,7 @@ public:
   friend bool operator==(const stream &a, const stream &b) {
     return a.size_ == b.size_ && a.work_item_size_ == b.work_item_size_;
   }
-  friend bool operator!=(const stream &a, const stream &b) {
-    return !(a == b);
-  }
+  friend bool operator!=(const stream &a, const stream &b) { return !(a == b); }
 
   PARAS_KERNEL_HD detail::stream_format paras_fmt() const {
 #if PARAS_DEVICE_PASS
@@ -180,7 +194,8 @@ public:
       spec[n++] = '#';
     if (f.width >= 0)
       n = paras_put_int(spec, n, f.width);
-    const bool integer = conv == 'd' || conv == 'u' || conv == 'x' || conv == 'o';
+    const bool integer =
+        conv == 'd' || conv == 'u' || conv == 'x' || conv == 'o';
     if (numeric && !integer && f.precision >= 0) {
       spec[n++] = '.';
       n = paras_put_int(spec, n, f.precision);
@@ -224,7 +239,9 @@ public:
 
   template <typename I> PARAS_KERNEL_HD void paras_integer(I v) const {
     const int base = paras_fmt().base;
-    const char conv = base == 16 ? 'x' : base == 8 ? 'o' : (std::is_signed_v<I> ? 'd' : 'u');
+    const char conv = base == 16  ? 'x'
+                      : base == 8 ? 'o'
+                                  : (std::is_signed_v<I> ? 'd' : 'u');
     if constexpr (std::is_signed_v<I>) {
       if (base != 10)
         paras_put("ll", conv, static_cast<unsigned long long>(v), true);
@@ -245,7 +262,7 @@ template <typename T> struct stream_is_char : std::false_type {};
 template <> struct stream_is_char<char> : std::true_type {};
 template <> struct stream_is_char<signed char> : std::true_type {};
 template <> struct stream_is_char<unsigned char> : std::true_type {};
-}
+} // namespace detail
 
 template <typename T,
           std::enable_if_t<std::is_arithmetic_v<T> || std::is_same_v<T, half>,
@@ -257,8 +274,7 @@ PARAS_KERNEL_HD const stream &operator<<(const stream &os, const T &v) {
     os.paras_put("", 'c', static_cast<int>(v), false);
   else if constexpr (std::is_integral_v<T>)
     os.paras_integer(v);
-  else
-  {
+  else {
     if constexpr (std::is_same_v<T, half>)
       os.paras_floating(static_cast<double>(static_cast<float>(v)));
     else
@@ -294,18 +310,41 @@ PARAS_KERNEL_HD inline const stream &operator<<(const stream &os,
   }
   os.paras_update_fmt([m](detail::stream_format &f) {
     switch (m) {
-    case stream_manipulator::dec: f.base = 10; break;
-    case stream_manipulator::hex: f.base = 16; break;
-    case stream_manipulator::oct: f.base = 8; break;
-    case stream_manipulator::noshowbase: f.show_base = false; break;
-    case stream_manipulator::showbase: f.show_base = true; break;
-    case stream_manipulator::noshowpos: f.show_pos = false; break;
-    case stream_manipulator::showpos: f.show_pos = true; break;
-    case stream_manipulator::fixed: f.float_conv = 'f'; break;
-    case stream_manipulator::scientific: f.float_conv = 'e'; break;
-    case stream_manipulator::hexfloat: f.float_conv = 'a'; break;
-    case stream_manipulator::defaultfloat: f.float_conv = 'g'; break;
-    default: break;
+    case stream_manipulator::dec:
+      f.base = 10;
+      break;
+    case stream_manipulator::hex:
+      f.base = 16;
+      break;
+    case stream_manipulator::oct:
+      f.base = 8;
+      break;
+    case stream_manipulator::noshowbase:
+      f.show_base = false;
+      break;
+    case stream_manipulator::showbase:
+      f.show_base = true;
+      break;
+    case stream_manipulator::noshowpos:
+      f.show_pos = false;
+      break;
+    case stream_manipulator::showpos:
+      f.show_pos = true;
+      break;
+    case stream_manipulator::fixed:
+      f.float_conv = 'f';
+      break;
+    case stream_manipulator::scientific:
+      f.float_conv = 'e';
+      break;
+    case stream_manipulator::hexfloat:
+      f.float_conv = 'a';
+      break;
+    case stream_manipulator::defaultfloat:
+      f.float_conv = 'g';
+      break;
+    default:
+      break;
     }
   });
   return os;
@@ -324,8 +363,7 @@ operator<<(const stream &os, detail::stream_width_manipulator m) {
 }
 
 template <typename T, int N>
-PARAS_KERNEL_HD const stream &operator<<(const stream &os,
-                                         const vec<T, N> &v) {
+PARAS_KERNEL_HD const stream &operator<<(const stream &os, const vec<T, N> &v) {
   os.paras_text("(");
   for (int i = 0; i < N; ++i) {
     if (i)
@@ -347,7 +385,7 @@ PARAS_KERNEL_HD void stream_dims(const stream &os, const A &a, int dims) {
   }
   os.paras_text("}");
 }
-}
+} // namespace detail
 
 template <int D>
 PARAS_KERNEL_HD const stream &operator<<(const stream &os, const id<D> &v) {
@@ -355,8 +393,7 @@ PARAS_KERNEL_HD const stream &operator<<(const stream &os, const id<D> &v) {
   return os;
 }
 template <int D>
-PARAS_KERNEL_HD const stream &operator<<(const stream &os,
-                                         const range<D> &v) {
+PARAS_KERNEL_HD const stream &operator<<(const stream &os, const range<D> &v) {
   detail::stream_dims(os, v, D);
   return os;
 }
@@ -391,8 +428,7 @@ PARAS_KERNEL_HD const stream &operator<<(const stream &os,
   return os;
 }
 template <int D>
-PARAS_KERNEL_HD const stream &operator<<(const stream &os,
-                                         const group<D> &g) {
+PARAS_KERNEL_HD const stream &operator<<(const stream &os, const group<D> &g) {
   os.paras_text("group(id: ");
   os << g.get_group_id();
   os.paras_text(", range: ");
@@ -411,7 +447,7 @@ PARAS_KERNEL_HD const stream &operator<<(const stream &os,
   return os;
 }
 
-}
+} // namespace sycl
 
 namespace std {
 template <> struct hash<sycl::stream> {
@@ -419,6 +455,6 @@ template <> struct hash<sycl::stream> {
     return std::hash<size_t>()(s.size() * 31u + s.get_work_item_buffer_size());
   }
 };
-}
+} // namespace std
 
 #endif

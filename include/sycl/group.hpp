@@ -103,9 +103,7 @@ public:
   }
 
   PARAS_KERNEL_HD
-  size_t get_local_linear_id() const {
-    return detail::wg_local_linear_id();
-  }
+  size_t get_local_linear_id() const { return detail::wg_local_linear_id(); }
 
   PARAS_KERNEL_HD
   size_t get_group_linear_range() const {
@@ -125,9 +123,7 @@ public:
 
   PARAS_KERNEL_HD id_type get_id() const { return group_id_; }
   PARAS_KERNEL_HD size_t get_id(int dim) const { return group_id_[dim]; }
-  PARAS_KERNEL_HD size_t get_linear_id() const {
-    return get_group_linear_id();
-  }
+  PARAS_KERNEL_HD size_t get_linear_id() const { return get_group_linear_id(); }
   PARAS_KERNEL_HD range_type get_global_range() const {
     range_type r = group_range_;
     for (int d = 0; d < Dimensions; d++)

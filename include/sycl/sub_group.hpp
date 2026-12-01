@@ -33,7 +33,6 @@
 
 namespace sycl {
 
-
 class sub_group {
 public:
   using id_type = id<1>;
@@ -49,8 +48,7 @@ public:
   PARAS_KERNEL_D
   static linear_id_type paras_block_linear_id() {
 #if PARAS_DEVICE_PASS
-    return threadIdx.x +
-           threadIdx.y * blockDim.x +
+    return threadIdx.x + threadIdx.y * blockDim.x +
            threadIdx.z * blockDim.x * blockDim.y;
 #else
     return 0;
@@ -133,9 +131,7 @@ public:
     return range_type(get_group_linear_range());
   }
   PARAS_KERNEL_HD
-  id_type get_local_id() const {
-    return id_type(get_local_linear_id());
-  }
+  id_type get_local_id() const { return id_type(get_local_linear_id()); }
 
   PARAS_KERNEL_HD
   range_type get_local_range() const {
@@ -153,12 +149,8 @@ public:
   }
 
   PARAS_KERNEL_HD
-  bool leader() const {
-    return get_local_linear_id() == 0;
-  }
+  bool leader() const { return get_local_linear_id() == 0; }
 };
-
-
 
 #if PARAS_GPU_BACKEND
 
@@ -176,13 +168,10 @@ PARAS_KERNEL_D inline T sub_group_reduce(const sub_group &g, T value,
   }
   return paras_shfl(mask, value, 0);
 }
-}
-
+} // namespace detail
 
 template <typename Group>
-PARAS_KERNEL_HD
-inline bool any_of_group(Group g, bool pred)
-{
+PARAS_KERNEL_HD inline bool any_of_group(Group g, bool pred) {
   if constexpr (std::is_same_v<Group, sub_group>)
     return paras_any_sync(paras_sub_group_mask(), pred);
   else
@@ -190,111 +179,79 @@ inline bool any_of_group(Group g, bool pred)
 }
 
 template <typename Group, typename T, typename BinaryOperation>
-PARAS_KERNEL_HD
-inline T reduce_over_group(Group g,
-                           T value,
-                           BinaryOperation binary_op)
-{
-  if constexpr (std::is_same_v<Group, sub_group>)
-  {
+PARAS_KERNEL_HD inline T reduce_over_group(Group g, T value,
+                                           BinaryOperation binary_op) {
+  if constexpr (std::is_same_v<Group, sub_group>) {
     return detail::sub_group_reduce(g, value, binary_op);
-  }
-  else
-  {
+  } else {
     return detail::wg_reduce(g, value, binary_op);
   }
 }
 
 template <typename T, typename BinaryOperation>
-PARAS_KERNEL_HD
-inline T reduce_over_group(sub_group g,
-                           T value,
-                           BinaryOperation binary_op)
-{
+PARAS_KERNEL_HD inline T reduce_over_group(sub_group g, T value,
+                                           BinaryOperation binary_op) {
 #if PARAS_GPU_BACKEND
-    return detail::sub_group_reduce(g, value, binary_op);
+  return detail::sub_group_reduce(g, value, binary_op);
 #else
-    return value;
+  return value;
 #endif
 }
 
 template <typename Group, typename T>
-PARAS_KERNEL_HD
-inline T select_from_group(Group g,
-                           T value,
-                           typename Group::id_type remote_local_id)
-{
-  if constexpr (std::is_same_v<Group, sub_group>)
-  {
-    return paras_shfl(paras_sub_group_mask(),
-                      value,
-                      remote_local_id[0]);
-  }
-  else
-  {
+PARAS_KERNEL_HD inline T
+select_from_group(Group g, T value, typename Group::id_type remote_local_id) {
+  if constexpr (std::is_same_v<Group, sub_group>) {
+    return paras_shfl(paras_sub_group_mask(), value, remote_local_id[0]);
+  } else {
     return value;
   }
 }
 
-
 template <typename Group, typename T>
-PARAS_KERNEL_HD
-inline T select_from_group(Group g,
-                           T value,
-                           uint32_t remote_lane)
-{
-  return select_from_group(g,
-                           value,
-                           typename Group::id_type(remote_lane));
+PARAS_KERNEL_HD inline T select_from_group(Group g, T value,
+                                           uint32_t remote_lane) {
+  return select_from_group(g, value, typename Group::id_type(remote_lane));
 }
 
 #else
 
 template <typename Group>
-PARAS_KERNEL_HD
-inline bool any_of_group(Group g, bool pred) {
-  if constexpr (std::is_same_v<Group, sub_group>) return pred;
-  else return detail::wg_any(g, pred);
+PARAS_KERNEL_HD inline bool any_of_group(Group g, bool pred) {
+  if constexpr (std::is_same_v<Group, sub_group>)
+    return pred;
+  else
+    return detail::wg_any(g, pred);
 }
 
 template <typename Group, typename T, typename BinaryOperation>
-PARAS_KERNEL_HD
-inline T reduce_over_group(Group g,
-                           T value,
-                           BinaryOperation binary_op)
-{
-  if constexpr (std::is_same_v<Group, sub_group>) return value;
-  else return detail::wg_reduce(g, value, binary_op);
+PARAS_KERNEL_HD inline T reduce_over_group(Group g, T value,
+                                           BinaryOperation binary_op) {
+  if constexpr (std::is_same_v<Group, sub_group>)
+    return value;
+  else
+    return detail::wg_reduce(g, value, binary_op);
 }
 
 template <typename Group, typename T>
-PARAS_KERNEL_HD
-inline T select_from_group(Group,
-                           T value,
-                           typename Group::id_type)
-{
+PARAS_KERNEL_HD inline T select_from_group(Group, T value,
+                                           typename Group::id_type) {
   return value;
 }
 
 template <typename Group, typename T>
-PARAS_KERNEL_HD
-inline T select_from_group(Group,
-                           T value,
-                           uint32_t)
-{
+PARAS_KERNEL_HD inline T select_from_group(Group, T value, uint32_t) {
   return value;
 }
 
 #endif
 
 template <typename Group, typename V, typename T, typename BinaryOperation>
-PARAS_KERNEL_HD
-inline T reduce_over_group(Group g, V x, T init, BinaryOperation binary_op)
-{
+PARAS_KERNEL_HD inline T reduce_over_group(Group g, V x, T init,
+                                           BinaryOperation binary_op) {
   return binary_op(init, reduce_over_group(g, T(x), binary_op));
 }
 
 } // namespace sycl
-
 
 #endif

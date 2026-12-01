@@ -81,7 +81,7 @@ static unsigned int get_compute_units_nvidia(const std::string &raw_name) {
   return 0;
 }
 
-static inline bool nvidia_supports_fp16(const std::string& computeCapability) {
+static inline bool nvidia_supports_fp16(const std::string &computeCapability) {
   if (computeCapability.empty() || computeCapability == "unknown")
     return false;
 
@@ -191,7 +191,6 @@ get_visible_nvidia_indices(const std::size_t physicalDeviceCount) {
   return indices;
 }
 
-
 static inline bool nvidia_supports_fp64(const std::string &compute_cap) {
 
   const auto dot = compute_cap.find('.');
@@ -206,7 +205,6 @@ static inline bool nvidia_supports_fp64(const std::string &compute_cap) {
 
   return major == 1 && minor >= 3;
 }
-
 
 std::vector<sycl::device> detect_nvidia_gpus() {
   std::vector<sycl::device> out;
@@ -242,7 +240,8 @@ std::vector<sycl::device> detect_nvidia_gpus() {
 
     const bool haveFp16 = nvidia_supports_fp16(cap);
     const unsigned long mem_mib = parse_ul_or0(mem);
-    const std::uint64_t mem_bytes = static_cast<std::uint64_t>(mem_mib) * 1024ULL * 1024ULL;
+    const std::uint64_t mem_bytes =
+        static_cast<std::uint64_t>(mem_mib) * 1024ULL * 1024ULL;
     const unsigned int computeUnits = get_compute_units_nvidia(name);
 
     std::string versionString = "Compute Capability " + cap;
@@ -426,17 +425,16 @@ static inline std::uint32_t amd_cu_fallback(const std::string &name,
 }
 
 static inline bool amd_supports_fp64(const amd_gpu_info &gpu) {
-  (void) gpu;
+  (void)gpu;
   return true;
 }
-  
-static inline bool amd_supports_fp16(const std::string& gfx) {
-    if (gfx.empty())
+
+static inline bool amd_supports_fp16(const std::string &gfx) {
+  if (gfx.empty())
     return false;
 
-  if (gfx == "gfx908" ||  gfx == "gfx90a" ||  
-      gfx == "gfx942" ||  gfx == "gfx950") 
-  {  
+  if (gfx == "gfx908" || gfx == "gfx90a" || gfx == "gfx942" ||
+      gfx == "gfx950") {
     return true;
   }
 
@@ -482,7 +480,7 @@ std::vector<sycl::device> detect_amd_gpus() {
       cus = amd_cu_fallback(name, g.gfx);
 
     std::uint64_t mem_bytes = g.vram_total_bytes;
- 
+
     const bool haveFp64 = amd_supports_fp64(g);
 
     const bool haveFp16 = amd_supports_fp16(g.gfx);

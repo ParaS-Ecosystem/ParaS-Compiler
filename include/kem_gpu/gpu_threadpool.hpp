@@ -115,7 +115,6 @@ inline void throw_on_error(cudaError_t err, const char *where) {
   }
 }
 
-
 inline void state_wait_until(sycl::detail::queue_gpu_state &st,
                              unsigned long long seq, void *native) {
   if (st.stream == nullptr) {
@@ -215,12 +214,11 @@ inline void state_destroy(sycl::detail::queue_gpu_state &st) noexcept {
   }
 }
 
-}
+} // namespace paras_cuda_detail
 
 class cuda_threadpool {
 public:
   using paras_pool_tag = void;
-
 
   void paras_set_async_handler(const sycl::async_handler &h) {
     if (h)
@@ -244,7 +242,9 @@ public:
   friend bool operator==(const cuda_threadpool &a, const cuda_threadpool &b) {
     return a.paras_identity() == b.paras_identity();
   }
-  friend bool operator!=(const cuda_threadpool &a, const cuda_threadpool &b) { return !(a == b); }
+  friend bool operator!=(const cuda_threadpool &a, const cuda_threadpool &b) {
+    return !(a == b);
+  }
   bool is_in_order() const { return props_.has_in_order(); }
   template <typename AccT> sycl::event update_host(AccT acc) {
     sycl::detail::paras_update_host(acc);
@@ -253,7 +253,8 @@ public:
 
   template <typename SrcT, typename DestT>
   auto copy(SrcT src, DestT dest)
-      -> decltype(std::declval<sycl::handler &>().copy(src, dest), sycl::event{}) {
+      -> decltype(std::declval<sycl::handler &>().copy(src, dest),
+                  sycl::event{}) {
     sycl::handler cgh(*this);
     cgh.copy(src, dest);
     return sycl::event{};
@@ -268,24 +269,36 @@ public:
 
   sycl::event prefetch(const void *, size_t) { return sycl::event{}; }
   sycl::event mem_advise(const void *, size_t, int) { return sycl::event{}; }
-  sycl::event prefetch(const void *p, size_t n, sycl::event dep) { dep.wait(); return prefetch(p, n); }
-  sycl::event prefetch(const void *p, size_t n, const std::vector<sycl::event> &deps) {
-    for (auto &e : deps) e.wait();
+  sycl::event prefetch(const void *p, size_t n, sycl::event dep) {
+    dep.wait();
     return prefetch(p, n);
   }
-  sycl::event mem_advise(const void *p, size_t n, int a, sycl::event dep) { dep.wait(); return mem_advise(p, n, a); }
-  sycl::event mem_advise(const void *p, size_t n, int a, const std::vector<sycl::event> &deps) {
-    for (auto &e : deps) e.wait();
+  sycl::event prefetch(const void *p, size_t n,
+                       const std::vector<sycl::event> &deps) {
+    for (auto &e : deps)
+      e.wait();
+    return prefetch(p, n);
+  }
+  sycl::event mem_advise(const void *p, size_t n, int a, sycl::event dep) {
+    dep.wait();
     return mem_advise(p, n, a);
   }
-  template <typename CGF, typename SecondaryQ> sycl::event submit(CGF cgf, SecondaryQ &) { return submit(cgf); }
+  sycl::event mem_advise(const void *p, size_t n, int a,
+                         const std::vector<sycl::event> &deps) {
+    for (auto &e : deps)
+      e.wait();
+    return mem_advise(p, n, a);
+  }
+  template <typename CGF, typename SecondaryQ>
+  sycl::event submit(CGF cgf, SecondaryQ &) {
+    return submit(cgf);
+  }
   template <typename Param> typename Param::return_type get_info() const {
     if constexpr (std::is_same_v<typename Param::return_type, sycl::context>)
       return get_context();
     else
       return get_device();
   }
-
 
   template <typename PropT> bool has_property() const noexcept {
     return props_.template has_property<PropT>();
@@ -338,12 +351,13 @@ public:
                 int, const Selector &, const sycl::device &>>>
   cuda_threadpool(const Selector &sel, const sycl::async_handler &paras_ah,
                   const sycl::property_list &props = {})
-      : cuda_threadpool(sel, props) { paras_set_async_handler(paras_ah); }
+      : cuda_threadpool(sel, props) {
+    paras_set_async_handler(paras_ah);
+  }
 
   cuda_threadpool(const sycl::queue &q)
       : dev_(q.get_device()), ctx_(q.get_context()), own_ctx_(true),
-        identity_(q.paras_identity_ptr()), queue_(q),
-        st_(q.paras_gpu_state()) {
+        identity_(q.paras_identity_ptr()), queue_(q), st_(q.paras_gpu_state()) {
     initialize_stream_for_device();
   }
 
@@ -354,29 +368,39 @@ public:
   }
 
   explicit cuda_threadpool(const sycl::async_handler &paras_ah,
-                 const sycl::property_list &props = {})
-      : cuda_threadpool(sycl::default_selector_v, props) { paras_set_async_handler(paras_ah); }
-  explicit cuda_threadpool(const sycl::device &dev, const sycl::async_handler &paras_ah,
-                 const sycl::property_list &props = {})
-      : cuda_threadpool(dev, props) { paras_set_async_handler(paras_ah); }
+                           const sycl::property_list &props = {})
+      : cuda_threadpool(sycl::default_selector_v, props) {
+    paras_set_async_handler(paras_ah);
+  }
+  explicit cuda_threadpool(const sycl::device &dev,
+                           const sycl::async_handler &paras_ah,
+                           const sycl::property_list &props = {})
+      : cuda_threadpool(dev, props) {
+    paras_set_async_handler(paras_ah);
+  }
   explicit cuda_threadpool(const sycl::context &ctx, const sycl::device &dev,
-                 const sycl::async_handler &paras_ah,
-                 const sycl::property_list &props = {})
-      : cuda_threadpool(ctx, dev, props) { paras_set_async_handler(paras_ah); }
+                           const sycl::async_handler &paras_ah,
+                           const sycl::property_list &props = {})
+      : cuda_threadpool(ctx, dev, props) {
+    paras_set_async_handler(paras_ah);
+  }
   template <typename Selector,
-              typename = std::enable_if_t<std::is_invocable_r_v<
-                  int, const Selector &, const sycl::device &>>>
+            typename = std::enable_if_t<std::is_invocable_r_v<
+                int, const Selector &, const sycl::device &>>>
   explicit cuda_threadpool(const sycl::context &ctx, const Selector &selector,
-                 const sycl::property_list &props = {})
-      : cuda_threadpool(ctx, ::paras_extension::select_device_with_selector(selector),
-              props) {}
+                           const sycl::property_list &props = {})
+      : cuda_threadpool(
+            ctx, ::paras_extension::select_device_with_selector(selector),
+            props) {}
   template <typename Selector,
-              typename = std::enable_if_t<std::is_invocable_r_v<
-                  int, const Selector &, const sycl::device &>>>
+            typename = std::enable_if_t<std::is_invocable_r_v<
+                int, const Selector &, const sycl::device &>>>
   explicit cuda_threadpool(const sycl::context &ctx, const Selector &selector,
-                 const sycl::async_handler &paras_ah,
-                 const sycl::property_list &props = {})
-      : cuda_threadpool(ctx, selector, props) { paras_set_async_handler(paras_ah); }
+                           const sycl::async_handler &paras_ah,
+                           const sycl::property_list &props = {})
+      : cuda_threadpool(ctx, selector, props) {
+    paras_set_async_handler(paras_ah);
+  }
 
   explicit cuda_threadpool(const sycl::device &dev,
                            const sycl::property_list &props = {})
@@ -386,9 +410,9 @@ public:
 
   cuda_threadpool(const cuda_threadpool &other)
       : stream(other.stream), dev_(other.dev_), ctx_(other.ctx_),
-        own_ctx_(other.own_ctx_), props_(other.props_), identity_(other.identity_),
-        async_(other.async_), pending_(other.pending_), queue_(other.queue_),
-        st_(other.st_) {}
+        own_ctx_(other.own_ctx_), props_(other.props_),
+        identity_(other.identity_), async_(other.async_),
+        pending_(other.pending_), queue_(other.queue_), st_(other.st_) {}
 
   cuda_threadpool &operator=(const cuda_threadpool &other) {
     if (this == &other) {
@@ -410,10 +434,10 @@ public:
 
   cuda_threadpool(cuda_threadpool &&other) noexcept
       : stream(other.stream), dev_(std::move(other.dev_)),
-        ctx_(std::move(other.ctx_)), own_ctx_(other.own_ctx_), props_(std::move(other.props_)),
-        identity_(std::move(other.identity_)), async_(std::move(other.async_)),
-        pending_(std::move(other.pending_)), queue_(std::move(other.queue_)),
-        st_(std::move(other.st_)) {
+        ctx_(std::move(other.ctx_)), own_ctx_(other.own_ctx_),
+        props_(std::move(other.props_)), identity_(std::move(other.identity_)),
+        async_(std::move(other.async_)), pending_(std::move(other.pending_)),
+        queue_(std::move(other.queue_)), st_(std::move(other.st_)) {
     other.stream = nullptr;
   }
 
@@ -482,7 +506,6 @@ public:
       cgh.parasSYCL_enqueue_custom_operation(cgf);
     });
   }
-
 
   void paras_command_enqueued(const char *where) {
     const unsigned long long seq = st_->submitted.fetch_add(1) + 1;
@@ -561,7 +584,6 @@ public:
 
   template <typename Func> void gpu_execute_2D(const sycl::range<2> &r, Func f);
 
-
   template <typename Func>
 
   void gpu_execute_3D(const sycl::range<3> &r, Func f);
@@ -580,9 +602,11 @@ public:
 
   template <typename KernelName = void, typename Func>
   sycl::event single_task(Func f) {
-    sycl::detail::note_and_check_kernel<
-        KernelName, sycl::detail::single_task_kernel<Func>>(get_device());
-    gpu_execute_1D(sycl::range<1>(1), sycl::detail::single_task_kernel<Func>{f});
+    sycl::detail::note_and_check_kernel<KernelName,
+                                        sycl::detail::single_task_kernel<Func>>(
+        get_device());
+    gpu_execute_1D(sycl::range<1>(1),
+                   sycl::detail::single_task_kernel<Func>{f});
     return paras_last_command_event();
   }
   template <typename KernelName = void, typename Func>
@@ -627,16 +651,19 @@ public:
     return paras_last_command_event();
   }
 
-  template <typename KernelName = void, int dim, typename First, typename... Rest,
+  template <typename KernelName = void, int dim, typename First,
+            typename... Rest,
             typename = std::enable_if_t<sycl::detail::is_reduction_v<First>>>
   sycl::event parallel_for(sycl::range<dim> r, First &&first, Rest &&...rest) {
     return submit([&](sycl::handler &cgh) {
       cgh.template parallel_for<KernelName>(r, first, rest...);
     });
   }
-  template <typename KernelName = void, int dim, typename First, typename... Rest,
+  template <typename KernelName = void, int dim, typename First,
+            typename... Rest,
             typename = std::enable_if_t<sycl::detail::is_reduction_v<First>>>
-  sycl::event parallel_for(const sycl::nd_range<dim> &r, First &&first, Rest &&...rest) {
+  sycl::event parallel_for(const sycl::nd_range<dim> &r, First &&first,
+                           Rest &&...rest) {
     return submit([&](sycl::handler &cgh) {
       cgh.template parallel_for<KernelName>(r, first, rest...);
     });
@@ -854,8 +881,7 @@ private:
 
   static void init_cuda_for(const sycl::device &d) {
     if (d.is_gpu()) {
-      cudaError_t setErr =
-          paras_cuda_detail::select_device(d.get_native_id());
+      cudaError_t setErr = paras_cuda_detail::select_device(d.get_native_id());
       if (setErr != cudaSuccess) {
         throw sycl::exception(cudaGetErrorString(setErr));
       }
@@ -907,7 +933,8 @@ inline void handler::memcpy(void *dest, const void *src, size_t num_bytes) {
   paras_gpu_command_enqueued();
 }
 
-inline void paras_prepare_shared_allocation(void *ptr, size_t bytes, int device) {
+inline void paras_prepare_shared_allocation(void *ptr, size_t bytes,
+                                            int device) {
 #if PARAS_HIP_BACKEND
   static const bool coarse = [] {
     const char *e = std::getenv("PARAS_HIP_COARSE_GRAIN_SHARED");
@@ -930,13 +957,16 @@ inline void paras_prepare_shared_allocation(void *ptr, size_t bytes, int device)
 namespace sycl {
 
 template <typename T> T *malloc_shared(size_t n, const cuda_threadpool &q) {
-  return static_cast<T *>(detail::usm_raw_alloc(usm::alloc::shared, n * sizeof(T), alignof(T), q.get_device()));
+  return static_cast<T *>(detail::usm_raw_alloc(
+      usm::alloc::shared, n * sizeof(T), alignof(T), q.get_device()));
 }
 template <typename T> T *malloc_host(size_t n, const cuda_threadpool &q) {
-  return static_cast<T *>(detail::usm_raw_alloc(usm::alloc::host, n * sizeof(T), alignof(T), q.get_device()));
+  return static_cast<T *>(detail::usm_raw_alloc(usm::alloc::host, n * sizeof(T),
+                                                alignof(T), q.get_device()));
 }
 template <typename T> T *malloc_device(size_t n, const cuda_threadpool &q) {
-  return static_cast<T *>(detail::usm_raw_alloc(usm::alloc::device, n * sizeof(T), alignof(T), q.get_device()));
+  return static_cast<T *>(detail::usm_raw_alloc(
+      usm::alloc::device, n * sizeof(T), alignof(T), q.get_device()));
 }
 
 inline void freeCudaUsmPointer(void *ptr) {
@@ -1076,7 +1106,7 @@ template <> struct hash<cuda_threadpool> {
     return std::hash<const void *>()(q.paras_identity());
   }
 };
-}
+} // namespace std
 
 #include "kem/usm_queue_impl.hpp"
 #include "kem/reduction_impl.hpp"

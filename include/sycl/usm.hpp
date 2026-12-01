@@ -31,7 +31,7 @@ template <typename T>
 T *malloc_shared(size_t n, const queue &, const property_list &propList = {});
 
 template <typename T>
-T *malloc_host(size_t n, const queue &, const property_list &propList = {}); 
+T *malloc_host(size_t n, const queue &, const property_list &propList = {});
 
 template <typename T>
 T *malloc_device(size_t n, const queue &, const property_list &propList = {});

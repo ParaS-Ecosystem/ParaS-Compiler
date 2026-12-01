@@ -30,16 +30,16 @@
 #include "sycl/range.hpp"
 
 template <typename Func>
-void threadpool::execute_3D(const sycl::range<3>& r, Func f) {
-    const size_t Y = r[1], Z = r[2];
-    paras_host_detail::host_parallel_chunks(
-        r[0] * Y * Z, [&](std::size_t start, std::size_t end) {
-            for (std::size_t idx = start; idx < end; idx++) {
-                const size_t i = idx / (Y * Z);
-                const size_t rem = idx % (Y * Z);
-                sycl::detail::invoke_range_kernel<3>(
-                    f, sycl::id<3>(i, rem / Z, rem % Z), r);
-            }
-        });
+void threadpool::execute_3D(const sycl::range<3> &r, Func f) {
+  const size_t Y = r[1], Z = r[2];
+  paras_host_detail::host_parallel_chunks(r[0] * Y * Z, [&](std::size_t start,
+                                                            std::size_t end) {
+    for (std::size_t idx = start; idx < end; idx++) {
+      const size_t i = idx / (Y * Z);
+      const size_t rem = idx % (Y * Z);
+      sycl::detail::invoke_range_kernel<3>(f, sycl::id<3>(i, rem / Z, rem % Z),
+                                           r);
+    }
+  });
 }
 #endif

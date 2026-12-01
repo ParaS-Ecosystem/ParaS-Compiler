@@ -26,24 +26,27 @@
 namespace sycl {
 
 template <typename T>
-using decorated_local_ptr = multi_ptr<T, access::address_space::local_space, access::decorated::yes>;
+using decorated_local_ptr =
+    multi_ptr<T, access::address_space::local_space, access::decorated::yes>;
 template <typename T>
-using decorated_global_ptr = multi_ptr<T, access::address_space::global_space, access::decorated::yes>;
+using decorated_global_ptr =
+    multi_ptr<T, access::address_space::global_space, access::decorated::yes>;
 template <typename T>
-using decorated_private_ptr = multi_ptr<T, access::address_space::private_space, access::decorated::yes>;
+using decorated_private_ptr =
+    multi_ptr<T, access::address_space::private_space, access::decorated::yes>;
 template <typename T>
-using decorated_generic_ptr = multi_ptr<T, access::address_space::generic_space, access::decorated::yes>;
+using decorated_generic_ptr =
+    multi_ptr<T, access::address_space::generic_space, access::decorated::yes>;
 
 class device_event {
- public:
+public:
   constexpr device_event() noexcept = default;
   PARAS_KERNEL_HD void wait() const noexcept {}
 };
 
 namespace detail {
 template <typename DPtr, typename SPtr>
-PARAS_KERNEL_HD device_event wg_async_copy(DPtr dest, SPtr src,
-                                           std::size_t n,
+PARAS_KERNEL_HD device_event wg_async_copy(DPtr dest, SPtr src, std::size_t n,
                                            std::size_t stride) {
   auto *d = dest.get();
   auto *s = src.get();
@@ -57,8 +60,8 @@ PARAS_KERNEL_HD device_event wg_async_copy(DPtr dest, SPtr src,
   }
   return device_event{};
 }
-}
+} // namespace detail
 
-}
+} // namespace sycl
 
 #endif

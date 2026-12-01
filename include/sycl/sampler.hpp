@@ -25,7 +25,13 @@
 
 namespace sycl {
 
-enum class addressing_mode { mirrored_repeat, repeat, clamp_to_edge, clamp, none };
+enum class addressing_mode {
+  mirrored_repeat,
+  repeat,
+  clamp_to_edge,
+  clamp,
+  none
+};
 enum class filtering_mode { nearest, linear };
 enum class coordinate_normalization_mode { normalized, unnormalized };
 
@@ -34,17 +40,16 @@ class sampler {
   addressing_mode addressing_;
   filtering_mode filtering_;
 
- public:
+public:
   PARAS_KERNEL_HD
   sampler(addressing_mode addressingMode,
           coordinate_normalization_mode normalizationMode,
           filtering_mode filteringMode)
-      : normalization_(normalizationMode),
-        addressing_(addressingMode),
+      : normalization_(normalizationMode), addressing_(addressingMode),
         filtering_(filteringMode) {}
 
-  sampler(const sampler& rhs) = default;
-  sampler& operator=(const sampler& rhs) = default;
+  sampler(const sampler &rhs) = default;
+  sampler &operator=(const sampler &rhs) = default;
 
   PARAS_KERNEL_HD
   addressing_mode get_addressing_mode() const { return addressing_; }
@@ -56,15 +61,14 @@ class sampler {
   }
 
   PARAS_KERNEL_HD
-  bool operator==(const sampler& rhs) const {
+  bool operator==(const sampler &rhs) const {
     return normalization_ == rhs.normalization_ &&
-           addressing_ == rhs.addressing_ &&
-           filtering_ == rhs.filtering_;
+           addressing_ == rhs.addressing_ && filtering_ == rhs.filtering_;
   }
   PARAS_KERNEL_HD
-  bool operator!=(const sampler& rhs) const { return !(*this == rhs); }
+  bool operator!=(const sampler &rhs) const { return !(*this == rhs); }
 };
 
-}
+} // namespace sycl
 
 #endif

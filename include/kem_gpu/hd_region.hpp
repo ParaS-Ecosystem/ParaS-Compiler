@@ -11,10 +11,8 @@
 #define PARAS_HD_PRAGMA_(x) _Pragma(#x)
 #define PARAS_HD_REGION_OPEN                                                   \
   PARAS_HD_PRAGMA_(clang force_cuda_host_device begin)
-#define PARAS_HD_REGION_CLOSE                                                  \
-  PARAS_HD_PRAGMA_(clang force_cuda_host_device end)
-#define PARAS_HD_REGION_PAUSE                                                  \
-  PARAS_HD_PRAGMA_(clang force_cuda_host_device end)
+#define PARAS_HD_REGION_CLOSE PARAS_HD_PRAGMA_(clang force_cuda_host_device end)
+#define PARAS_HD_REGION_PAUSE PARAS_HD_PRAGMA_(clang force_cuda_host_device end)
 #define PARAS_HD_REGION_RESUME                                                 \
   PARAS_HD_PRAGMA_(clang force_cuda_host_device begin)
 #else

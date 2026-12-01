@@ -31,46 +31,50 @@
 namespace paras_detail {
 
 inline std::string base_gfx_name(const std::string &s) {
-    const auto p = s.find(':');
-    return p == std::string::npos ? s : s.substr(0, p);
+  const auto p = s.find(':');
+  return p == std::string::npos ? s : s.substr(0, p);
 }
 
 inline int sm_number(const std::string &s) {
-    if (s.rfind("sm_", 0) != 0) return -1;
-    int v = 0, digits = 0;
-    for (std::size_t i = 3; i < s.size() && s[i] >= '0' && s[i] <= '9'; ++i, ++digits)
-        v = v * 10 + (s[i] - '0');
-    return digits ? v : -1;
+  if (s.rfind("sm_", 0) != 0)
+    return -1;
+  int v = 0, digits = 0;
+  for (std::size_t i = 3; i < s.size() && s[i] >= '0' && s[i] <= '9';
+       ++i, ++digits)
+    v = v * 10 + (s[i] - '0');
+  return digits ? v : -1;
 }
 
 inline bool arch_check_disabled() {
-    const char *e = std::getenv("PARAS_SKIP_ARCH_CHECK");
-    return e && e[0] == '1';
+  const char *e = std::getenv("PARAS_SKIP_ARCH_CHECK");
+  return e && e[0] == '1';
 }
 
 [[noreturn]] inline void throw_arch_mismatch(const std::string &built,
                                              const std::string &device,
                                              const std::string &name,
                                              const std::string &backend) {
-    throw sycl::exception(
-        sycl::make_error_code(sycl::errc::kernel_not_supported),
-        "ParaS: kernels were compiled for " + built + " but the device '" +
-        name + "' is " + device + ". Rebuild with: -parasdevice " + backend +
-        ":" + device + "  (set PARAS_SKIP_ARCH_CHECK=1 to skip this check)");
+  throw sycl::exception(
+      sycl::make_error_code(sycl::errc::kernel_not_supported),
+      "ParaS: kernels were compiled for " + built + " but the device '" + name +
+          "' is " + device + ". Rebuild with: -parasdevice " + backend + ":" +
+          device + "  (set PARAS_SKIP_ARCH_CHECK=1 to skip this check)");
 }
 
 #if (PARAS_HIP_BACKEND)
 inline void check_offload_arch_hip(int device_id) {
 #ifdef PARAS_OFFLOAD_ARCH
-    if (arch_check_disabled()) return;
-    hipDeviceProp_t prop{};
-    if (hipGetDeviceProperties(&prop, device_id) != hipSuccess) return;
-    const std::string dev   = base_gfx_name(prop.gcnArchName);
-    const std::string built = base_gfx_name(PARAS_OFFLOAD_ARCH);
-    if (!dev.empty() && dev != built)
-        throw_arch_mismatch(built, dev, prop.name, "hip");
+  if (arch_check_disabled())
+    return;
+  hipDeviceProp_t prop{};
+  if (hipGetDeviceProperties(&prop, device_id) != hipSuccess)
+    return;
+  const std::string dev = base_gfx_name(prop.gcnArchName);
+  const std::string built = base_gfx_name(PARAS_OFFLOAD_ARCH);
+  if (!dev.empty() && dev != built)
+    throw_arch_mismatch(built, dev, prop.name, "hip");
 #else
-    (void)device_id;
+  (void)device_id;
 #endif
 }
 #endif
@@ -78,32 +82,34 @@ inline void check_offload_arch_hip(int device_id) {
 #if (PARAS_CUDA_BACKEND) && !(PARAS_HIP_BACKEND)
 inline void check_offload_arch_cuda(int device_id) {
 #ifdef PARAS_OFFLOAD_ARCH
-    if (arch_check_disabled()) return;
-    cudaDeviceProp prop{};
-    if (cudaGetDeviceProperties(&prop, device_id) != cudaSuccess) return;
-    const int dev   = prop.major * 10 + prop.minor;
-    const int built = sm_number(PARAS_OFFLOAD_ARCH);
-    if (built > 0 && dev < built)
-        throw_arch_mismatch(PARAS_OFFLOAD_ARCH, "sm_" + std::to_string(dev),
-                            prop.name, "cuda");
+  if (arch_check_disabled())
+    return;
+  cudaDeviceProp prop{};
+  if (cudaGetDeviceProperties(&prop, device_id) != cudaSuccess)
+    return;
+  const int dev = prop.major * 10 + prop.minor;
+  const int built = sm_number(PARAS_OFFLOAD_ARCH);
+  if (built > 0 && dev < built)
+    throw_arch_mismatch(PARAS_OFFLOAD_ARCH, "sm_" + std::to_string(dev),
+                        prop.name, "cuda");
 #else
-    (void)device_id;
+  (void)device_id;
 #endif
 }
 #endif
 
-}
+} // namespace paras_detail
 
 namespace paras_detail {
 inline void check_offload_arch(int device_id) {
 #if (PARAS_HIP_BACKEND)
-    check_offload_arch_hip(device_id);
+  check_offload_arch_hip(device_id);
 #elif (PARAS_CUDA_BACKEND)
-    check_offload_arch_cuda(device_id);
+  check_offload_arch_cuda(device_id);
 #else
-    (void)device_id;
+  (void)device_id;
 #endif
 }
-}
+} // namespace paras_detail
 
 #endif
