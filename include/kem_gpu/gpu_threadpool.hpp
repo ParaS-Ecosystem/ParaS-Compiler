@@ -1064,13 +1064,9 @@ inline void sycl::queue::wait_and_throw() const {
 }
 
 #if (PARAS_CUDA_BACKEND)
-template <typename T> inline void free(T *ptr, const cuda_threadpool &q) {
-  sycl::free(static_cast<void *>(ptr), q);
-}
+inline void free(void *ptr, const cuda_threadpool &q) { sycl::free(ptr, q); }
 #elif (PARAS_HIP_BACKEND)
-template <typename T> inline void free(T *ptr, const rocm_threadpool &q) {
-  sycl::free(static_cast<void *>(ptr), q);
-}
+inline void free(void *ptr, const rocm_threadpool &q) { sycl::free(ptr, q); }
 #endif
 
 #endif
