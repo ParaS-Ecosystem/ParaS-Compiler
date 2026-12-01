@@ -7,8 +7,33 @@ on:
     branches: [ main ]
 
 jobs:
+  clang-format:
+    name: Clang Format
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install clang-format 21.1.8
+        run: |
+          python3 -m venv "$RUNNER_TEMP/clang-format"
+          "$RUNNER_TEMP/clang-format/bin/python" -m pip install 'clang-format==21.1.8'
+          "$RUNNER_TEMP/clang-format/bin/clang-format" --version
+
+      - name: Check tracked C and C++ formatting
+        shell: bash
+        run: |
+          git ls-files -z -- '*.c' '*.cc' '*.cpp' '*.cxx' \
+            '*.h' '*.hh' '*.hpp' '*.hxx' |
+            xargs -0 -r "$RUNNER_TEMP/clang-format/bin/clang-format" \
+              --style=file --dry-run --Werror
+
   build:
     name: Build ParaS Compiler
+    needs: clang-format
     runs-on: ubuntu-24.04
 
     env:
