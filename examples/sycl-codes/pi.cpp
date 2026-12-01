@@ -53,10 +53,10 @@ int main() {
   pi *= 4.0;
 
   // Free USM memory
-  free(results, q);
+  sycl::free(results, q);
 
   // Print result
-  cout << fixed << setprecision(10);
+  cout << std::fixed << std::setprecision(10);
   cout << "Intervals used      :  " << n << "\n";
   cout << "Approximation of π  :  " << pi << "\n";
 

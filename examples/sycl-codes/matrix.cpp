@@ -65,7 +65,7 @@ int main() {
   cout << "Matrix A:\n";
   for (size_t i = 0; i < N; i++) {
     for (size_t j = 0; j < N; j++)
-      cout << setw(4) << A[i * N + j];
+      cout << std::setw(4) << A[i * N + j];
     cout << "\n";
   }
   cout << "\n";
@@ -74,7 +74,7 @@ int main() {
   cout << "Matrix B:\n";
   for (size_t i = 0; i < N; i++) {
     for (size_t j = 0; j < N; j++)
-      cout << setw(4) << B[i * N + j];
+      cout << std::setw(4) << B[i * N + j];
     cout << "\n";
   }
   cout << "\n";
@@ -83,14 +83,14 @@ int main() {
   cout << "Matrix C = A × B:\n";
   for (size_t i = 0; i < N; i++) {
     for (size_t j = 0; j < N; j++)
-      cout << setw(6) << C[i * N + j];
+      cout << std::setw(6) << C[i * N + j];
     cout << "\n";
   }
 
   // Free USM memory
-  free(A, q);
-  free(B, q);
-  free(C, q);
+  sycl::free(A, q);
+  sycl::free(B, q);
+  sycl::free(C, q);
 
   return 0;
 }

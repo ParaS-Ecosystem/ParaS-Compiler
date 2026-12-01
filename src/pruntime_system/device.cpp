@@ -1,4 +1,3 @@
-#include <cstdlib>
 /**
  * Copyright (c) 2026 Centre for Development of Advanced Computing (C-DAC)
  *
@@ -19,6 +18,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+#include <cstdlib>
 #include "sycl/device.hpp"
 #include "sycl/aspect.hpp"
 #include "utilities/gpu_detection.hpp"

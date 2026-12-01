@@ -88,7 +88,7 @@ int main() {
   cout << "Input Image:\n";
   for (size_t i = 0; i < height; ++i) {
     for (size_t j = 0; j < width; ++j)
-      cout << setw(4) << image[i * width + j];
+      cout << std::setw(4) << image[i * width + j];
     cout << "\n";
   }
   cout << "\n";
@@ -99,7 +99,7 @@ int main() {
   cout << "Kernel (3x3):\n";
   for (size_t i = 0; i < 3; ++i) {
     for (size_t j = 0; j < 3; ++j)
-      cout << setw(4) << kernel[i * 3 + j];
+      cout << std::setw(4) << kernel[i * 3 + j];
     cout << "\n";
   }
   cout << "\n";
@@ -110,7 +110,7 @@ int main() {
   cout << "Convolution Result:\n";
   for (size_t i = 0; i < height; ++i) {
     for (size_t j = 0; j < width; ++j)
-      cout << setw(6) << result[i * width + j];
+      cout << std::setw(6) << result[i * width + j];
     cout << "\n";
   }
   cout << "\n";
@@ -118,9 +118,9 @@ int main() {
   // -------------------------------
   // FREE USM MEMORY
   // -------------------------------
-  free(image, q);
-  free(kernel, q);
-  free(result, q);
+  sycl::free(image, q);
+  sycl::free(kernel, q);
+  sycl::free(result, q);
 
   return 0;
 }

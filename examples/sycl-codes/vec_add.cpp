@@ -42,22 +42,22 @@ int main() {
   cout << "====================== VECTOR ADDITION RESULT "
           "======================\n\n";
 
-  cout << left << setw(7) << "Index" << setw(10) << "A[i]" << setw(10) << "B[i]"
-       << setw(15) << "C[i] = A+B"
+  cout << left << std::setw(7) << "Index" << std::setw(10) << "A[i]"
+       << std::setw(10) << "B[i]" << std::setw(15) << "C[i] = A+B"
        << "\n";
 
   cout << "--------------------------------------------------------------\n";
 
   for (size_t i = 0; i < N; i++) {
-    cout << left << setw(7) << i << setw(10) << A[i] << setw(10) << B[i]
-         << setw(15) << C[i] << "\n";
+    cout << left << std::setw(7) << i << std::setw(10) << A[i] << std::setw(10)
+         << B[i] << std::setw(15) << C[i] << "\n";
   }
 
   cout << "--------------------------------------------------------------\n";
 
-  free(A, q);
-  free(B, q);
-  free(C, q);
+  sycl::free(A, q);
+  sycl::free(B, q);
+  sycl::free(C, q);
 
   return 0;
 }

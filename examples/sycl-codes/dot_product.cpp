@@ -36,9 +36,9 @@ int main() {
   std::cout << "Dot product = " << *dot << "\n";
   std::cout << "Expected    = " << 2 * N << "\n";
 
-  free(A, q);
-  free(B, q);
-  free(dot, q);
+  sycl::free(A, q);
+  sycl::free(B, q);
+  sycl::free(dot, q);
 
   return 0;
 }
