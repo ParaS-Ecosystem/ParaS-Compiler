@@ -82,16 +82,20 @@ public:
   auto copy(SrcT src, DestT dest)
       -> decltype(std::declval<sycl::handler &>().copy(src, dest),
                   sycl::event{}) {
+    paras_order_wait();
+    const std::uint64_t t0 = sycl::event::paras_now_ns();
     sycl::handler cgh(*this);
     cgh.copy(src, dest);
-    return sycl::event{};
+    return paras_direct_event(t0);
   }
   template <typename AccT, typename T,
             typename = decltype(std::declval<AccT &>().get_pointer())>
   sycl::event fill(AccT dest, const T &pattern) {
+    paras_order_wait();
+    const std::uint64_t t0 = sycl::event::paras_now_ns();
     sycl::handler cgh(*this);
     cgh.fill(dest, pattern);
-    return sycl::event{};
+    return paras_direct_event(t0);
   }
 
   sycl::event prefetch(const void *, size_t) { return sycl::event{}; }
@@ -223,12 +227,37 @@ public:
 
   template <typename Func> sycl::event spawn_ND(Func f);
 
+  bool paras_ordered() const {
+    return is_in_order() && !sycl::detail::tl_in_host_task;
+  }
+  void paras_order_wait() const {
+    sycl::event prev;
+    if (paras_ordered() && pending_->get_tail(prev))
+      prev.wait();
+  }
+  sycl::event paras_direct_event(std::uint64_t t0) const {
+    sycl::event e;
+    if (props_
+            .template has_property<sycl::property::queue::enable_profiling>()) {
+      e.paras_start_profiling(t0);
+      e.paras_state()->prof_start.store(t0);
+      e.paras_state()->prof_end.store(sycl::event::paras_now_ns());
+    }
+    return e;
+  }
+
   template <typename CGF> sycl::event submit(CGF &&cgf) {
     std::lock_guard<std::mutex> lock(*submit_mutex_);
     const std::uint64_t t_submit = sycl::event::paras_now_ns();
     sycl::handler cgh(*this);
+    sycl::event prev;
+    const bool ordered = paras_ordered();
+    if (ordered && pending_->get_tail(prev))
+      cgh.depends_on(prev);
     std::forward<CGF>(cgf)(cgh);
     sycl::event e = cgh.paras_take_event();
+    if (ordered)
+      pending_->set_tail(e);
     if (props_.template has_property<sycl::property::queue::enable_profiling>())
       e.paras_start_profiling(t_submit);
     pending_->add(e);
@@ -263,21 +292,28 @@ public:
     sycl::detail::note_and_check_kernel<KernelName,
                                         sycl::detail::single_task_kernel<Func>>(
         get_device());
+    paras_order_wait();
+    const std::uint64_t t0 = sycl::event::paras_now_ns();
     execute_1D(sycl::range<1>(1), sycl::detail::single_task_kernel<Func>{f});
-    return sycl::event{};
+    return paras_direct_event(t0);
   }
   template <typename KernelName = void, typename Func>
-  sycl::event single_task(sycl::event, Func f) {
+  sycl::event single_task(sycl::event dep, Func f) {
+    dep.wait();
     return single_task<KernelName>(f);
   }
   template <typename KernelName = void, typename Func>
-  sycl::event single_task(const std::vector<sycl::event> &, Func f) {
+  sycl::event single_task(const std::vector<sycl::event> &deps, Func f) {
+    for (auto &e : deps)
+      e.wait();
     return single_task<KernelName>(f);
   }
 
   template <typename KernelName = void, typename Func, int dim>
   sycl::event parallel_for(sycl::range<dim> r, Func f) {
     sycl::detail::note_and_check_kernel<KernelName, Func>(get_device());
+    paras_order_wait();
+    const std::uint64_t t0 = sycl::event::paras_now_ns();
     if constexpr (dim == 1) {
       execute_1D(r, f);
     } else if constexpr (dim == 2) {
@@ -287,13 +323,15 @@ public:
     } else {
       static_assert(dim <= 3, "Only 1D/2D/3D supported");
     }
-    return sycl::event{};
+    return paras_direct_event(t0);
   }
 
   template <typename KernelName = void, typename Func, int dim>
   sycl::event parallel_for(const sycl::nd_range<dim> &r, Func f) {
     sycl::detail::note_and_check_nd_kernel<KernelName, Func>(
         get_device(), r.get_local_range());
+    paras_order_wait();
+    const std::uint64_t t0 = sycl::event::paras_now_ns();
     if constexpr (dim == 1) {
       execute_nd_range_1D(r, f);
     } else if constexpr (dim == 2) {
@@ -303,7 +341,7 @@ public:
     } else {
       static_assert(dim <= 3, "Only 1D, 2D and 3D supported");
     }
-    return sycl::event{};
+    return paras_direct_event(t0);
   }
 
   template <typename KernelName = void, int dim, typename First,
@@ -418,25 +456,33 @@ public:
 
   template <typename T>
   sycl::event fill(void *ptr, const T &pattern, size_t count) {
+    paras_order_wait();
+    const std::uint64_t t0 = sycl::event::paras_now_ns();
     T *p = static_cast<T *>(ptr);
     for (size_t i = 0; i < count; ++i)
       p[i] = pattern;
-    return sycl::event{};
+    return paras_direct_event(t0);
   }
 
   sycl::event memcpy(void *dest, const void *src, size_t numBytes) {
+    paras_order_wait();
+    const std::uint64_t t0 = sycl::event::paras_now_ns();
     std::memcpy(dest, src, numBytes);
-    return sycl::event{};
+    return paras_direct_event(t0);
   }
 
   template <typename T> sycl::event copy(const T *src, T *dest, size_t count) {
+    paras_order_wait();
+    const std::uint64_t t0 = sycl::event::paras_now_ns();
     std::copy(src, src + count, dest);
-    return sycl::event{};
+    return paras_direct_event(t0);
   }
 
   sycl::event memset(void *ptr, int value, size_t numBytes) {
+    paras_order_wait();
+    const std::uint64_t t0 = sycl::event::paras_now_ns();
     std::memset(ptr, value, numBytes);
-    return sycl::event{};
+    return paras_direct_event(t0);
   }
 
 private:
@@ -469,6 +515,8 @@ void handler::parallel_for(range<dim> r, Func f) {
   paras_launch_kernel<KernelName, Func>();
   paras_check_range_kernel<Func>();
   wait_for_dependencies();
+  const auto prof = result_.paras_state();
+  prof->prof_start.store(sycl::event::paras_now_ns());
   if constexpr (dim == 1) {
     pool_->execute_1D(r, f);
   } else if constexpr (dim == 2) {
@@ -478,13 +526,15 @@ void handler::parallel_for(range<dim> r, Func f) {
   } else {
     static_assert(dim <= 3, "Only 1D, 2D and 3D supported");
   }
+  prof->prof_end.store(sycl::event::paras_now_ns());
 }
 
 template <typename KernelName, typename Func, int dim>
 void handler::parallel_for(const nd_range<dim> &r, Func f) {
   paras_launch_nd_kernel<KernelName, Func>(r);
   wait_for_dependencies();
-
+  const auto prof = result_.paras_state();
+  prof->prof_start.store(sycl::event::paras_now_ns());
   if constexpr (dim == 1) {
     pool_->execute_nd_range_1D(r, f);
   } else if constexpr (dim == 2) {
@@ -494,6 +544,7 @@ void handler::parallel_for(const nd_range<dim> &r, Func f) {
   } else {
     static_assert(dim <= 3, "Only 1D, 2D and 3D supported");
   }
+  prof->prof_end.store(sycl::event::paras_now_ns());
 }
 
 inline void handler::memcpy(void *dest, const void *src, size_t num_bytes) {

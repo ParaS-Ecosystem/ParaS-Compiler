@@ -489,6 +489,7 @@ public:
       return have_fp64_;
     case aspect::online_compiler:
     case aspect::online_linker:
+      return false;
     case aspect::atomic64:
     case aspect::usm_device_allocations:
     case aspect::usm_host_allocations:
@@ -1126,12 +1127,12 @@ template <> inline auto device::get_info<info::device::device_type>() const {
 
 template <>
 inline auto device::get_info<info::device::is_compiler_available>() const {
-  return true;
+  return false;
 }
 
 template <>
 inline auto device::get_info<info::device::is_linker_available>() const {
-  return true;
+  return false;
 }
 
 template <> struct backend_return<backend::cuda, device> {

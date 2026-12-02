@@ -81,7 +81,7 @@ struct event_state {
   std::function<void(std::vector<std::exception_ptr>)> report;
   bool profiling = false;
   std::uint64_t prof_submit = 0;
-  std::uint64_t prof_start = 0;
+  std::atomic<std::uint64_t> prof_start{0};
   std::atomic<std::uint64_t> prof_end{0};
 
   std::shared_ptr<queue_gpu_state> gpu;
@@ -222,14 +222,14 @@ public:
       return s.prof_submit;
     } else if constexpr (std::is_same_v<Param,
                                         info::event_profiling::command_start>) {
-      return s.prof_start;
+      return s.prof_start.load();
     } else {
       wait();
       std::uint64_t end = s.prof_end.load();
       if (end == 0) {
         std::uint64_t now = paras_now_ns();
-        if (now < s.prof_start)
-          now = s.prof_start;
+        if (now < s.prof_start.load())
+          now = s.prof_start.load();
         s.prof_end.compare_exchange_strong(end, now);
         end = s.prof_end.load();
       }
@@ -248,8 +248,8 @@ public:
   void paras_start_profiling(std::uint64_t submit_ns) {
     m_state->profiling = true;
     m_state->prof_submit = submit_ns;
-    const std::uint64_t now = paras_now_ns();
-    m_state->prof_start = now < submit_ns ? submit_ns : now;
+    std::uint64_t z = 0;
+    m_state->prof_start.compare_exchange_strong(z, submit_ns);
   }
   void mark_complete() {}
   bool is_ready() const { return paras_complete(); }
@@ -265,6 +265,22 @@ inline event_state::~event_state() {
 struct pending_events {
   std::mutex mtx;
   std::vector<event> events;
+
+  std::mutex tail_mtx;
+  event tail;
+  bool has_tail = false;
+  bool get_tail(event &out) {
+    std::lock_guard<std::mutex> l(tail_mtx);
+    if (!has_tail)
+      return false;
+    out = tail;
+    return true;
+  }
+  void set_tail(const event &e) {
+    std::lock_guard<std::mutex> l(tail_mtx);
+    tail = e;
+    has_tail = true;
+  }
   void add(const event &e) {
     if (e.paras_host_complete() && !e.paras_state()->error)
       return;

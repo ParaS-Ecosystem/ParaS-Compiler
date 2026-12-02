@@ -109,23 +109,53 @@ inline void free(void *ptr, const queue &) {
 
 #if PARAS_GPU_BACKEND
 inline event queue::memcpy(void *dest, const void *src, size_t numBytes) {
-  if (dev_.is_gpu())
-    return get_or_create_gpu_pool().memcpy(dest, src, numBytes);
+  event prev;
+  const bool ordered = paras_ordered();
+  if (ordered && pending_->get_tail(prev)) {
+    if (dev_.is_gpu())
+      get_or_create_gpu_pool().paras_enqueue_dependency(prev);
+    else
+      prev.wait();
+  }
+  if (dev_.is_gpu()) {
+    event e = get_or_create_gpu_pool().memcpy(dest, src, numBytes);
+    if (ordered)
+      pending_->set_tail(e);
+    return e;
+  }
   std::memcpy(dest, src, numBytes);
   return event{};
 }
 inline event queue::memset(void *ptr, int value, size_t numBytes) {
-  if (dev_.is_gpu())
-    return get_or_create_gpu_pool().memset(ptr, value, numBytes);
+  event prev;
+  const bool ordered = paras_ordered();
+  if (ordered && pending_->get_tail(prev)) {
+    if (dev_.is_gpu())
+      get_or_create_gpu_pool().paras_enqueue_dependency(prev);
+    else
+      prev.wait();
+  }
+  if (dev_.is_gpu()) {
+    event e = get_or_create_gpu_pool().memset(ptr, value, numBytes);
+    if (ordered)
+      pending_->set_tail(e);
+    return e;
+  }
   std::memset(ptr, value, numBytes);
   return event{};
 }
 #else
 inline event queue::memcpy(void *dest, const void *src, size_t numBytes) {
+  event prev;
+  if (paras_ordered() && pending_->get_tail(prev))
+    prev.wait();
   std::memcpy(dest, src, numBytes);
   return event{};
 }
 inline event queue::memset(void *ptr, int value, size_t numBytes) {
+  event prev;
+  if (paras_ordered() && pending_->get_tail(prev))
+    prev.wait();
   std::memset(ptr, value, numBytes);
   return event{};
 }

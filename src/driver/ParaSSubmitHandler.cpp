@@ -231,7 +231,7 @@ void SubmitFunctionCallback::HandleHeaders(const clang::SourceManager &SM) {
       }
 
       rewriter.InsertText(insertlocation,
-                          "#include <kem_gpu/HIPThreadpool.hpp>\n");
+                          "#include <kem_gpu/gpu_threadpool.hpp>\n");
 
       return;
     }

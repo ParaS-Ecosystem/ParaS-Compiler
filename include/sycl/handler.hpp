@@ -196,6 +196,7 @@ public:
       sycl::event::wait(deps);
       if (sync_gpu)
         detail::gpu_device_sync();
+      state->prof_start.store(sycl::event::paras_now_ns());
       try {
         if constexpr (std::is_invocable_v<std::decay_t<FunctorT> &,
                                           interop_handle>) {
@@ -207,6 +208,7 @@ public:
       } catch (...) {
         state->error = std::current_exception();
       }
+      state->prof_end.store(sycl::event::paras_now_ns());
       promise->set_value();
     }).detach();
   }

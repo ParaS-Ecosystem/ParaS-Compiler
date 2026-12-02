@@ -24,11 +24,7 @@
 #include "sycl/handler.hpp"
 
 template <typename Func> sycl::event threadpool::spawn_1D(Func f) {
-  sycl::handler cgh(*this);
-  f(cgh);
-  sycl::event e = cgh.paras_take_event();
-  paras_add_pending(e);
-  return e;
+  return submit(f);
 }
 
 template <typename Func> sycl::event threadpool::spawn_1D_event(Func f) {
@@ -36,10 +32,6 @@ template <typename Func> sycl::event threadpool::spawn_1D_event(Func f) {
 }
 
 template <typename Func> sycl::event threadpool::spawn_ND(Func f) {
-  sycl::handler cgh(*this);
-  f(cgh);
-  sycl::event e = cgh.paras_take_event();
-  paras_add_pending(e);
-  return e;
+  return submit(f);
 }
 #endif

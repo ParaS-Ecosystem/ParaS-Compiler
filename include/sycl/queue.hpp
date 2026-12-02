@@ -129,12 +129,21 @@ public:
     detail::adopt_gpu_state(gpu_state_, pool, 0);
   }
 
+  bool paras_ordered() const {
+    return is_in_order() && !detail::tl_in_host_task;
+  }
+
   template <typename CGF> event submit(CGF cgf) {
     const std::uint64_t t_submit = event::paras_now_ns();
     event e;
+    event prev;
+    const bool ordered = paras_ordered();
+    const bool has_prev = ordered && pending_->get_tail(prev);
 #if PARAS_GPU_BACKEND
     if (dev_.is_gpu()) {
       handler h(get_or_create_gpu_pool());
+      if (has_prev)
+        h.depends_on(prev);
       cgf(h);
       e = h.paras_take_event();
     } else
@@ -145,9 +154,13 @@ public:
 #else
       handler h(get_or_create_host_pool());
 #endif
+      if (has_prev)
+        h.depends_on(prev);
       cgf(h);
       e = h.paras_take_event();
     }
+    if (ordered)
+      pending_->set_tail(e);
     if (props_.template has_property<property::queue::enable_profiling>())
       e.paras_start_profiling(t_submit);
     paras_attach_reporter(e);

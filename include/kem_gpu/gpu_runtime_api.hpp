@@ -74,11 +74,8 @@
 #endif
 
 #elif PARAS_CUDA_BACKEND
-
 #define PARAS_GPU_SYMBOL(x) x
-
-#include "kem_gpu/gpu_runtime_api.hpp"
-
+#include <cuda_runtime.h>
 #endif
 
 #endif

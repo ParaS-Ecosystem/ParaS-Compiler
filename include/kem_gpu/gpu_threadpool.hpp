@@ -462,12 +462,34 @@ public:
     return *this;
   }
 
+  bool paras_ordered() const {
+    return is_in_order() && !sycl::detail::tl_in_host_task;
+  }
+  void paras_order_wait() {
+    sycl::event prev;
+    if (paras_ordered() && pending_->get_tail(prev))
+      paras_enqueue_dependency(prev);
+  }
+  sycl::event paras_order_done(sycl::event e) {
+    if (props_.template has_property<sycl::property::queue::enable_profiling>())
+      e.paras_start_profiling(sycl::event::paras_now_ns());
+    if (paras_ordered())
+      pending_->set_tail(e);
+    return e;
+  }
+
   template <typename Func> sycl::event submit(Func cgf) {
     std::lock_guard<std::mutex> lock(submit_mutex_);
     const std::uint64_t t_submit = sycl::event::paras_now_ns();
     sycl::handler cgh(*this);
+    sycl::event prev;
+    const bool ordered = paras_ordered();
+    if (ordered && pending_->get_tail(prev))
+      cgh.depends_on(prev);
     cgf(cgh);
     sycl::event e = cgh.paras_take_event();
+    if (ordered)
+      pending_->set_tail(e);
     if (props_.template has_property<sycl::property::queue::enable_profiling>())
       e.paras_start_profiling(t_submit);
     paras_attach_reporter(e);
@@ -605,9 +627,10 @@ public:
     sycl::detail::note_and_check_kernel<KernelName,
                                         sycl::detail::single_task_kernel<Func>>(
         get_device());
+    paras_order_wait();
     gpu_execute_1D(sycl::range<1>(1),
                    sycl::detail::single_task_kernel<Func>{f});
-    return paras_last_command_event();
+    return paras_order_done(paras_last_command_event());
   }
   template <typename KernelName = void, typename Func>
   sycl::event single_task(sycl::event dep, Func f) {
@@ -623,6 +646,7 @@ public:
   template <typename KernelName = void, typename Func, int dim>
   sycl::event parallel_for(sycl::range<dim> r, Func f) {
     sycl::detail::note_and_check_kernel<KernelName, Func>(get_device());
+    paras_order_wait();
     if constexpr (dim == 1) {
       gpu_execute_1D(r, f);
     } else if constexpr (dim == 2) {
@@ -632,13 +656,14 @@ public:
     } else {
       static_assert(dim <= 3, "Only 1D/2D/3D supported");
     }
-    return paras_last_command_event();
+    return paras_order_done(paras_last_command_event());
   }
 
   template <typename KernelName = void, typename Func, int dim>
   sycl::event parallel_for(const sycl::nd_range<dim> &r, Func f) {
     sycl::detail::note_and_check_nd_kernel<KernelName, Func>(
         get_device(), r.get_local_range());
+    paras_order_wait();
     if constexpr (dim == 1) {
       gpu_execute_nd_range_1D(r, f);
     } else if constexpr (dim == 2) {
@@ -648,7 +673,7 @@ public:
     } else {
       static_assert(dim <= 3, "Only 1D/2D/3D supported");
     }
-    return paras_last_command_event();
+    return paras_order_done(paras_last_command_event());
   }
 
   template <typename KernelName = void, int dim, typename First,
@@ -763,6 +788,7 @@ public:
   }
 
   sycl::event memcpy(void *dest, const void *src, size_t numBytes) {
+    paras_order_wait();
     ensure_stream();
     paras_cuda_detail::use_device(dev_.get_native_id(),
                                   "cudaSetDevice before memcpy");
@@ -776,10 +802,11 @@ public:
     }
 
     paras_command_enqueued("cudaStreamSynchronize after memcpy failed");
-    return paras_last_command_event();
+    return paras_order_done(paras_last_command_event());
   }
 
   template <typename T> sycl::event copy(const T *src, T *dest, size_t count) {
+    paras_order_wait();
     ensure_stream();
     paras_cuda_detail::use_device(dev_.get_native_id(),
                                   "cudaSetDevice before copy");
@@ -797,10 +824,11 @@ public:
     } catch (const std::runtime_error &e) {
       throw sycl::exception(e.what());
     }
-    return paras_last_command_event();
+    return paras_order_done(paras_last_command_event());
   }
 
   sycl::event memset(void *ptr, int value, size_t numBytes) {
+    paras_order_wait();
     ensure_stream();
     paras_cuda_detail::use_device(dev_.get_native_id(),
                                   "cudaSetDevice before memset");
@@ -813,7 +841,7 @@ public:
     }
 
     paras_command_enqueued("cudaStreamSynchronize after memset failed");
-    return paras_last_command_event();
+    return paras_order_done(paras_last_command_event());
   }
 
   ~cuda_threadpool() noexcept = default;
@@ -1060,11 +1088,7 @@ sycl::interop_handle::get_native_queue<sycl::backend::hip>() const {
 } // namespace sycl
 
 template <typename Func> sycl::event cuda_threadpool::spawn_1D(Func f) {
-  sycl::handler cgh(*this);
-  f(cgh);
-  sycl::event e = cgh.paras_take_event();
-  paras_add_pending(e);
-  return e;
+  return submit(f);
 }
 
 template <typename Func> sycl::event cuda_threadpool::spawn_1D_event(Func f) {
@@ -1072,11 +1096,7 @@ template <typename Func> sycl::event cuda_threadpool::spawn_1D_event(Func f) {
 }
 
 template <typename Func> sycl::event cuda_threadpool::spawn_ND(Func f) {
-  sycl::handler cgh(*this);
-  f(cgh);
-  sycl::event e = cgh.paras_take_event();
-  paras_add_pending(e);
-  return e;
+  return submit(f);
 }
 
 #include "kem_gpu/handler_impl.hpp"
