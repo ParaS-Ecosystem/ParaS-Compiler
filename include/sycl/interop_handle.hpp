@@ -18,8 +18,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-#ifndef __PARAS_INTEROP_HANDLER_HPP__
-#define __PARAS_INTEROP_HANDLER_HPP__
+#ifndef __PARAS_INTEROP_HANDLE_HPP__
+#define __PARAS_INTEROP_HANDLE_HPP__
 
 #include "device.hpp"
 

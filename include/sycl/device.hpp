@@ -21,13 +21,15 @@
 #ifndef __PARAS_DEVICE_HPP__
 #define __PARAS_DEVICE_HPP__
 
-#include "kem/host_group_runtime.hpp"
 #include <cstddef>
 #include <cstdint>
+#include <cstdlib>
 #include <string>
 #include <vector>
 #include <stdexcept>
 #include "id.hpp"
+#include "range.hpp"
+#include "backend.hpp"
 
 #include "atomic_ref.hpp"
 
@@ -37,50 +39,21 @@
 
 namespace paras_extension {
 struct device_ctor_tag {};
-} // namespace paras_extension
+struct host_device_tag {};
 
-namespace paras_extension {
-struct gpu_limits {
-  std::uint64_t local_mem = 0;
-  std::size_t block_dim[3] = {0, 0, 0}; // x, y, z
-};
-inline bool query_gpu_limits(int native_id, gpu_limits &out) {
-#if !defined(__CUDA_ARCH__) && !defined(__HIP_DEVICE_COMPILE__) &&             \
-    PARAS_HIP_BACKEND
-  int v[4] = {0, 0, 0, 0};
-  if (hipDeviceGetAttribute(&v[0], hipDeviceAttributeMaxSharedMemoryPerBlock,
-                            native_id) != hipSuccess ||
-      hipDeviceGetAttribute(&v[1], hipDeviceAttributeMaxBlockDimX, native_id) !=
-          hipSuccess ||
-      hipDeviceGetAttribute(&v[2], hipDeviceAttributeMaxBlockDimY, native_id) !=
-          hipSuccess ||
-      hipDeviceGetAttribute(&v[3], hipDeviceAttributeMaxBlockDimZ, native_id) !=
-          hipSuccess)
-    return false;
-#elif !defined(__CUDA_ARCH__) && PARAS_CUDA_BACKEND
-  int v[4] = {0, 0, 0, 0};
-  if (cudaDeviceGetAttribute(&v[0], cudaDevAttrMaxSharedMemoryPerBlock,
-                             native_id) != cudaSuccess ||
-      cudaDeviceGetAttribute(&v[1], cudaDevAttrMaxBlockDimX, native_id) !=
-          cudaSuccess ||
-      cudaDeviceGetAttribute(&v[2], cudaDevAttrMaxBlockDimY, native_id) !=
-          cudaSuccess ||
-      cudaDeviceGetAttribute(&v[3], cudaDevAttrMaxBlockDimZ, native_id) !=
-          cudaSuccess)
-    return false;
+inline const char *build_platform_name() noexcept {
+#if defined(PARASDEVICE) && PARASDEVICE == 2
+  return "hip";
+#elif defined(PARASDEVICE) && PARASDEVICE == 1
+  return "cuda";
 #else
-  (void)native_id;
-  (void)out;
-  return false;
+  return "host";
 #endif
-#if (!defined(__CUDA_ARCH__) && !defined(__HIP_DEVICE_COMPILE__) &&            \
-     PARAS_HIP_BACKEND) ||                                                     \
-    (!defined(__CUDA_ARCH__) && PARAS_CUDA_BACKEND)
-  out.local_mem = static_cast<std::uint64_t>(v[0]);
-  for (int i = 0; i < 3; ++i)
-    out.block_dim[i] = static_cast<std::size_t>(v[i + 1]);
-  return true;
-#endif
+}
+
+inline bool show_all_devices() noexcept {
+  const char *v = std::getenv("PARAS_SHOW_ALL_DEVICES");
+  return v != nullptr && v[0] == '1';
 }
 } // namespace paras_extension
 
@@ -131,6 +104,7 @@ enum class global_mem_cache_type { none, read_only, read_write };
 enum class execution_capability { exec_kernel, exec_native_kernel };
 
 namespace device {
+
 struct name {
   using return_type = std::string;
 };
@@ -149,6 +123,7 @@ struct max_compute_units {
 struct max_work_group_size {
   using return_type = std::size_t;
 };
+
 struct vendor_id {
   using return_type = std::uint32_t;
 };
@@ -185,6 +160,7 @@ struct preferred_vector_width_double {
 struct preferred_vector_width_half {
   using return_type = std::uint32_t;
 };
+
 struct address_bits {
   using return_type = std::uint32_t;
 };
@@ -242,6 +218,7 @@ struct native_vector_width_double {
 struct native_vector_width_half {
   using return_type = std::uint32_t;
 };
+
 struct image_max_buffer_size {
   using return_type = std::size_t;
 };
@@ -329,9 +306,11 @@ struct partition_type_property {
 struct partition_type_affinity_domain {
   using return_type = sycl::info::partition_affinity_domain;
 };
+
 struct sub_group_sizes {
   using return_type = std::vector<std::size_t>;
 };
+
 struct local_mem_type {
   using return_type = sycl::info::local_mem_type;
 };
@@ -341,12 +320,15 @@ struct global_mem_size {
 struct queue_profiling {
   using return_type = bool;
 };
+
 struct device_type {
   using return_type = sycl::info::device_type;
 };
+
 struct is_compiler_available {
   using return_type = bool;
 };
+
 struct is_linker_available {
   using return_type = bool;
 };
@@ -375,6 +357,7 @@ struct partition_affinity_domains {
 } // namespace device
 
 namespace platform {
+
 struct name {
   using return_type = std::string;
 };
@@ -391,8 +374,6 @@ struct extensions {
 } // namespace platform
 
 } // namespace info
-
-enum class backend { cuda, host, hip };
 
 class queue;
 
@@ -428,14 +409,6 @@ public:
   }
   const std::string &get_name() const noexcept { return name_; }
 
-  backend get_backend() const noexcept {
-    if (name_ == "cuda")
-      return backend::cuda;
-    if (name_ == "hip")
-      return backend::hip;
-    return backend::host;
-  }
-
   std::vector<sycl::device>
       get_devices(sycl::info::device_type = sycl::info::device_type::all) const;
 
@@ -446,7 +419,7 @@ public:
   static std::vector<platform> get_platforms();
 
 private:
-  std::string name_{"host"};
+  std::string name_{::paras_extension::build_platform_name()};
 };
 
 template <> inline auto platform::get_info<info::platform::name>() const {
@@ -469,27 +442,30 @@ class device {
 public:
   device();
 
+  explicit device(::paras_extension::host_device_tag);
+
   device(::paras_extension::device_ctor_tag, std::string name,
          std::string vendor, std::string driver_version, std::string version,
          std::uint32_t max_compute_units, std::size_t max_work_group_size,
          std::uint64_t global_mem_size_bytes,
          info::local_mem_type local_mem_type, bool is_cpu, bool is_gpu,
-         bool is_accelerator, int native_id, bool queue_profiling);
+         bool is_accelerator, int native_id, bool fp16, bool fp64,
+         bool queue_profiling);
 
   template <typename DeviceSelector>
-  explicit device(const DeviceSelector &selector) : device() {
-    int best_score = -1;
+  explicit device(const DeviceSelector &selector)
+      : device(::paras_extension::host_device_tag{}) {
+    int best = -1;
     for (const device &d : get_devices(info::device_type::all)) {
       const int score = selector(d);
-      if (score > best_score) {
-        best_score = score;
+      if (score >= 0 && score > best) {
+        best = score;
         *this = d;
       }
     }
-    if (best_score < 0) {
+    if (best < 0)
       throw sycl::exception(sycl::make_error_code(sycl::errc::runtime),
-                            "no device satisfies the device selector");
-    }
+                            "no device satisfies the selector");
   }
 
   backend get_backend() const noexcept;
@@ -505,17 +481,20 @@ public:
       return is_cpu_;
     case aspect::gpu:
       return is_gpu_;
-    case aspect::accelerator:
-      return is_accelerator_;
+    case aspect::fp16:
+      return have_fp16_;
     case aspect::queue_profiling:
       return have_queue_profiling_;
     case aspect::fp64:
-    case aspect::atomic64:
+      return have_fp64_;
+    case aspect::online_compiler:
+    case aspect::online_linker:
       return false;
+    case aspect::atomic64:
     case aspect::usm_device_allocations:
     case aspect::usm_host_allocations:
     case aspect::usm_shared_allocations:
-      return is_cpu_ || is_gpu_;
+      return true;
     default:
       return false;
     }
@@ -535,6 +514,7 @@ public:
   template <typename Param> auto get_backend_info() const {
     return get_info<Param>();
   }
+
   template <info::partition_property Prop>
   std::vector<device> create_sub_devices(std::size_t) const {
     throw sycl::exception(
@@ -620,76 +600,95 @@ private:
   bool is_accelerator_{false};
 
   int native_id_{0};
-  bool have_queue_profiling_;
+  bool have_fp16_{false};
+  bool have_fp64_{false};
+  bool have_queue_profiling_{false};
 };
 
+} // namespace sycl
+namespace paras_extension {
+std::vector<sycl::device>
+enumerate_physical_devices(sycl::info::device_type type);
+} // namespace paras_extension
+namespace sycl {
+
+inline std::vector<device> device::get_devices(info::device_type type) {
+  const info::device_type query =
+      type == info::device_type::automatic ? info::device_type::all : type;
+  auto all = ::paras_extension::enumerate_physical_devices(query);
+  if (::paras_extension::show_all_devices())
+    return all;
+
+  const std::string build = ::paras_extension::build_platform_name();
+  std::vector<device> out;
+  for (auto &d : all)
+    if (d.get_platform().get_name() == build)
+      out.push_back(std::move(d));
+  return out;
+}
+
+} // namespace sycl
+namespace paras_extension {
+inline sycl::device default_device() {
+  const auto devs = sycl::device::get_devices(sycl::info::device_type::all);
+  for (const auto &d : devs) {
+#if defined(PARASDEVICE) && PARASDEVICE
+    if (d.is_gpu())
+      return d;
+#else
+    if (d.is_cpu())
+      return d;
+#endif
+  }
+  return devs.empty() ? sycl::device(host_device_tag{}) : devs.front();
+}
+} // namespace paras_extension
+namespace sycl {
+
+inline device::device() : device(::paras_extension::default_device()) {}
+
 inline std::vector<platform> platform::get_platforms() {
-  std::vector<platform> platforms;
-  const auto gpus = device::get_devices(info::device_type::gpu);
-  bool has_cuda = false;
-  bool has_hip = false;
-  for (const auto &gpu : gpus) {
-    if (gpu.get_backend() == backend::cuda) {
-      has_cuda = true;
-    } else if (gpu.get_backend() == backend::hip) {
-      has_hip = true;
+  bool has[3] = {false, false, false};
+  for (const auto &d : device::get_devices(info::device_type::all)) {
+    switch (d.get_backend()) {
+    case backend::cuda:
+      has[0] = true;
+      break;
+    case backend::hip:
+      has[1] = true;
+      break;
+    default:
+      has[2] = true;
+      break;
     }
   }
-  if (has_cuda) {
-    platforms.emplace_back("cuda");
-  }
-  if (has_hip) {
-    platforms.emplace_back("hip");
-  }
-  platforms.emplace_back("host");
+  static const char *const names[3] = {"cuda", "hip", "host"};
+  std::vector<platform> platforms;
+  for (int i = 0; i < 3; ++i)
+    if (has[i])
+      platforms.emplace_back(names[i]);
+  if (platforms.empty())
+    platforms.emplace_back(::paras_extension::build_platform_name());
   return platforms;
 }
 
 inline std::vector<sycl::device>
 platform::get_devices(sycl::info::device_type type) const {
-  if (name_ == "cuda" || name_ == "hip") {
-    if (type == sycl::info::device_type::gpu ||
-        type == sycl::info::device_type::all) {
-      const auto all_gpus =
-          sycl::device::get_devices(sycl::info::device_type::gpu);
-      std::vector<sycl::device> platform_devices;
-      const auto requested_backend =
-          name_ == "cuda" ? sycl::backend::cuda : sycl::backend::hip;
-      for (const auto &gpu : all_gpus) {
-        if (gpu.get_backend() == requested_backend) {
-          platform_devices.push_back(gpu);
-        }
-      }
-      return platform_devices;
-    }
-    return {};
-  }
-
-  switch (type) {
-  case sycl::info::device_type::cpu:
-  case sycl::info::device_type::host:
-  case sycl::info::device_type::automatic:
-  case sycl::info::device_type::all:
-    return {sycl::device{}};
-  default:
-    return {};
-  }
+  std::vector<sycl::device> out;
+  for (auto &d : sycl::device::get_devices(type))
+    if (d.get_platform().get_name() == name_)
+      out.push_back(std::move(d));
+  return out;
 }
 
 template <typename DeviceSelector, typename>
 inline platform::platform(const DeviceSelector &selector) : platform() {
-  if (selector(sycl::device{}) < 0) {
-    throw sycl::exception(sycl::make_error_code(sycl::errc::runtime));
-  }
+  *this = sycl::device(selector).get_platform();
 }
 
 inline bool platform::has(aspect aspect_name) const {
   const auto devices = get_devices();
   return !devices.empty() && devices.front().has(aspect_name);
-}
-
-template <typename KernelName> inline bool is_compatible(const device &) {
-  return true;
 }
 
 template <> inline auto device::get_info<info::device::name>() const {
@@ -729,25 +728,16 @@ inline auto device::get_info<info::device::max_work_item_dimensions>() const {
 
 template <>
 inline auto device::get_info<info::device::max_work_item_sizes<1>>() const {
-  paras_extension::gpu_limits g;
-  if (is_gpu_ && paras_extension::query_gpu_limits(native_id_, g))
-    return sycl::range<1>(g.block_dim[0]);
   return sycl::range<1>(max_work_group_size_);
 }
 
 template <>
 inline auto device::get_info<info::device::max_work_item_sizes<2>>() const {
-  paras_extension::gpu_limits g; // SYCL dimension N-1 is GPU x
-  if (is_gpu_ && paras_extension::query_gpu_limits(native_id_, g))
-    return sycl::range<2>(g.block_dim[1], g.block_dim[0]);
   return sycl::range<2>(max_work_group_size_, max_work_group_size_);
 }
 
 template <>
 inline auto device::get_info<info::device::max_work_item_sizes<3>>() const {
-  paras_extension::gpu_limits g; // SYCL dimension N-1 is GPU x
-  if (is_gpu_ && paras_extension::query_gpu_limits(native_id_, g))
-    return sycl::range<3>(g.block_dim[2], g.block_dim[1], g.block_dim[0]);
   return sycl::range<3>(max_work_group_size_, max_work_group_size_,
                         max_work_group_size_);
 }
@@ -815,7 +805,11 @@ inline auto device::get_info<info::device::max_clock_frequency>() const {
 
 template <>
 inline auto device::get_info<info::device::max_mem_alloc_size>() const {
-  return max_mem_alloc_size_;
+  if (max_mem_alloc_size_)
+    return max_mem_alloc_size_;
+  const std::uint64_t min_alloc = std::uint64_t(128) << 20;
+  const std::uint64_t quarter = global_mem_size_bytes_ / 4;
+  return quarter > min_alloc ? quarter : min_alloc;
 }
 
 template <> inline auto device::get_info<info::device::image_support>() const {
@@ -909,12 +903,14 @@ template <> inline auto device::get_info<info::device::max_samplers>() const {
 
 template <>
 inline auto device::get_info<info::device::max_parameter_size>() const {
-  return max_parameter_size_;
+  return max_parameter_size_ ? max_parameter_size_
+                             : decltype(max_parameter_size_)(1024);
 }
 
 template <>
 inline auto device::get_info<info::device::mem_base_addr_align>() const {
-  return mem_base_addr_align_;
+  return mem_base_addr_align_ ? mem_base_addr_align_
+                              : decltype(mem_base_addr_align_)(1024);
 }
 
 template <> inline auto device::get_info<info::device::half_fp_config>() const {
@@ -940,7 +936,9 @@ inline auto device::get_info<info::device::global_mem_cache_type>() const {
 
 template <>
 inline auto device::get_info<info::device::global_mem_cache_line_size>() const {
-  return global_mem_cache_line_size_;
+  return global_mem_cache_line_size_
+             ? global_mem_cache_line_size_
+             : decltype(global_mem_cache_line_size_)(64);
 }
 
 template <>
@@ -950,23 +948,20 @@ inline auto device::get_info<info::device::global_mem_cache_size>() const {
 
 template <>
 inline auto device::get_info<info::device::max_constant_buffer_size>() const {
-  return max_constant_buffer_size_;
+  return max_constant_buffer_size_ ? max_constant_buffer_size_
+                                   : decltype(max_constant_buffer_size_)(65536);
 }
 
 template <>
 inline auto device::get_info<info::device::max_constant_args>() const {
-  return max_constant_args_;
+  return max_constant_args_ ? max_constant_args_
+                            : decltype(max_constant_args_)(8);
 }
 
 template <> inline auto device::get_info<info::device::local_mem_size>() const {
-#if !defined(__CUDA_ARCH__) && !defined(__HIP_DEVICE_COMPILE__)
-  if (is_cpu_)
-    return static_cast<std::uint64_t>(paras_host_detail::kHostLocalMemBytes);
-  paras_extension::gpu_limits g;
-  if (is_gpu_ && paras_extension::query_gpu_limits(native_id_, g))
-    return g.local_mem;
-#endif
-  return local_mem_size_;
+  if (local_mem_size_)
+    return local_mem_size_;
+  return std::uint64_t(is_gpu_ ? 49152 : 65536);
 }
 
 template <>
@@ -999,7 +994,7 @@ inline auto device::get_info<info::device::built_in_kernels>() const {
 }
 
 template <> inline auto device::get_info<info::device::platform>() const {
-  return get_platform();
+  return sycl::platform{};
 }
 
 template <>
@@ -1009,15 +1004,11 @@ inline auto device::get_info<info::device::backend_version>() const {
 
 template <> inline auto device::get_info<info::device::aspects>() const {
   std::vector<sycl::aspect> result;
-  for (sycl::aspect a :
-       {sycl::aspect::cpu, sycl::aspect::gpu, sycl::aspect::accelerator,
-        sycl::aspect::fp64, sycl::aspect::atomic64,
-        sycl::aspect::queue_profiling, sycl::aspect::usm_device_allocations,
-        sycl::aspect::usm_host_allocations,
-        sycl::aspect::usm_shared_allocations}) {
-    if (has(a))
-      result.push_back(a);
-  }
+  for (std::uint32_t a = 0;
+       a <= static_cast<std::uint32_t>(sycl::aspect::usm_system_allocations);
+       ++a)
+    if (has(static_cast<sycl::aspect>(a)))
+      result.push_back(static_cast<sycl::aspect>(a));
   return result;
 }
 
@@ -1187,6 +1178,7 @@ template <> inline int get_native<backend::hip, device>(const device &dev) {
 template <> inline int get_native<backend::host, device>(const device &dev) {
   return dev.get_native_id();
 }
+
 } // namespace sycl
 
 namespace std {

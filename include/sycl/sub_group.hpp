@@ -33,8 +33,6 @@
 
 namespace sycl {
 
-/* ================= sub_group ================= */
-
 class sub_group {
 public:
   using id_type = id<1>;
@@ -44,19 +42,26 @@ public:
   static constexpr int dimensions = 1;
   static constexpr memory_scope fence_scope = memory_scope::sub_group;
 
-#if defined(__CUDA_ARCH__) || defined(__HIP_DEVICE_COMPILE__)
-
+#if PARAS_GPU_BACKEND
   static constexpr linear_id_type warp_size = PARAS_WARP_SIZE;
 
   PARAS_KERNEL_D
   static linear_id_type paras_block_linear_id() {
+#if PARAS_DEVICE_PASS
     return threadIdx.x + threadIdx.y * blockDim.x +
            threadIdx.z * blockDim.x * blockDim.y;
+#else
+    return 0;
+#endif
   }
 
   PARAS_KERNEL_D
   static linear_id_type paras_block_size() {
+#if PARAS_DEVICE_PASS
     return blockDim.x * blockDim.y * blockDim.z;
+#else
+    return 1;
+#endif
   }
 
   PARAS_KERNEL_D
@@ -89,15 +94,42 @@ public:
 
   PARAS_KERNEL_HD
   linear_id_type get_group_linear_id() const {
-    return detail::wg_local_linear_id();
+    return static_cast<linear_id_type>(detail::wg_local_linear_id());
   }
 
   PARAS_KERNEL_HD
   linear_id_type get_group_linear_range() const {
-    return paras_host_detail::tl_local_size;
+#if !(defined(__CUDA_ARCH__) || defined(__HIP_DEVICE_COMPILE__))
+    if (paras_host_detail::tl_barrier)
+      return static_cast<linear_id_type>(paras_host_detail::tl_barrier->size());
+#endif
+    return 1;
   }
 #endif
 
+#if PARAS_GPU_BACKEND
+  PARAS_KERNEL_D
+#else
+  PARAS_KERNEL_HD
+#endif
+  friend bool operator==(const sub_group &a, const sub_group &b) {
+    return a.get_group_linear_id() == b.get_group_linear_id();
+  }
+#if PARAS_GPU_BACKEND
+  PARAS_KERNEL_D
+#else
+  PARAS_KERNEL_HD
+#endif
+  friend bool operator!=(const sub_group &a, const sub_group &b) {
+    return !(a == b);
+  }
+
+  PARAS_KERNEL_HD id_type get_group_id() const {
+    return id_type(get_group_linear_id());
+  }
+  PARAS_KERNEL_HD range_type get_group_range() const {
+    return range_type(get_group_linear_range());
+  }
   PARAS_KERNEL_HD
   id_type get_local_id() const { return id_type(get_local_linear_id()); }
 
@@ -107,17 +139,10 @@ public:
   }
 
   PARAS_KERNEL_HD
-  id_type get_group_id() const { return id_type(get_group_linear_id()); }
-
-  PARAS_KERNEL_HD
-  range_type get_group_range() const {
-    return range_type(get_group_linear_range());
-  }
-
-  PARAS_KERNEL_HD
   range_type get_max_local_range() const {
-#if defined(__CUDA_ARCH__) || defined(__HIP_DEVICE_COMPILE__)
-    return range_type(warp_size);
+#if PARAS_GPU_BACKEND
+    const linear_id_type wg = paras_block_size();
+    return range_type(wg < warp_size ? wg : warp_size);
 #else
     return range_type(1);
 #endif
@@ -127,16 +152,13 @@ public:
   bool leader() const { return get_local_linear_id() == 0; }
 };
 
-/* ================= subgroup algorithms ================= */
-
-#if defined(__CUDA_ARCH__) || defined(__HIP_DEVICE_COMPILE__)
+#if PARAS_GPU_BACKEND
 
 namespace detail {
-
 template <typename T, typename BinaryOperation>
 PARAS_KERNEL_D inline T sub_group_reduce(const sub_group &g, T value,
                                          BinaryOperation binary_op) {
-  const std::uint64_t mask = paras_active_mask();
+  const std::uint64_t mask = paras_sub_group_mask();
   const auto lane = g.get_local_linear_id();
   const auto size = g.get_local_linear_range();
   for (unsigned offset = sub_group::warp_size / 2; offset > 0; offset >>= 1) {
@@ -151,7 +173,7 @@ PARAS_KERNEL_D inline T sub_group_reduce(const sub_group &g, T value,
 template <typename Group>
 PARAS_KERNEL_HD inline bool any_of_group(Group g, bool pred) {
   if constexpr (std::is_same_v<Group, sub_group>)
-    return paras_any_sync(paras_active_mask(), pred);
+    return paras_any_sync(paras_sub_group_mask(), pred);
   else
     return detail::wg_any(g, pred);
 }
@@ -180,7 +202,7 @@ template <typename Group, typename T>
 PARAS_KERNEL_HD inline T
 select_from_group(Group g, T value, typename Group::id_type remote_local_id) {
   if constexpr (std::is_same_v<Group, sub_group>) {
-    return paras_shfl(paras_active_mask(), value, remote_local_id[0]);
+    return paras_shfl(paras_sub_group_mask(), value, remote_local_id[0]);
   } else {
     return value;
   }

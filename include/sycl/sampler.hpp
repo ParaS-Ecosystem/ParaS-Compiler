@@ -42,8 +42,9 @@ class sampler {
 
 public:
   PARAS_KERNEL_HD
-  sampler(coordinate_normalization_mode normalizationMode,
-          addressing_mode addressingMode, filtering_mode filteringMode)
+  sampler(addressing_mode addressingMode,
+          coordinate_normalization_mode normalizationMode,
+          filtering_mode filteringMode)
       : normalization_(normalizationMode), addressing_(addressingMode),
         filtering_(filteringMode) {}
 

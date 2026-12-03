@@ -23,6 +23,8 @@
 
 #include <vector>
 #include <memory>
+#include <mutex>
+#include <utility>
 #include "sycl/property_list.hpp"
 #include "sycl/device.hpp"
 #include <functional>
@@ -60,14 +62,21 @@ class context {
 public:
   explicit context(const property_list & = {}) : devices_{device{}} {}
 
-  explicit context(async_handler, const property_list & = {})
-      : devices_{device{}} {}
+  explicit context(async_handler paras_ah, const property_list & = {})
+      : devices_{device{}} {
+    if (paras_ah)
+      async_ = std::make_shared<async_handler>(paras_ah);
+  }
 
   explicit context(const device &dev, const property_list & = {})
       : devices_{dev} {}
 
-  explicit context(const device &dev, async_handler, const property_list & = {})
-      : devices_{dev} {}
+  explicit context(const device &dev, async_handler paras_ah,
+                   const property_list & = {})
+      : devices_{dev} {
+    if (paras_ah)
+      async_ = std::make_shared<async_handler>(paras_ah);
+  }
 
   explicit context(const std::vector<device> &deviceList,
                    const property_list & = {})
@@ -76,27 +85,32 @@ public:
                            sycl::make_error_code(sycl::errc::invalid))
                      : deviceList} {}
 
-  explicit context(const std::vector<device> &deviceList, async_handler,
-                   const property_list & = {})
+  explicit context(const std::vector<device> &deviceList,
+                   async_handler paras_ah, const property_list & = {})
       : devices_{deviceList.empty()
                      ? throw sycl::exception(
                            sycl::make_error_code(sycl::errc::invalid))
-                     : deviceList} {}
+                     : deviceList} {
+    if (paras_ah)
+      async_ = std::make_shared<async_handler>(paras_ah);
+  }
 
   explicit context(const platform &plt, const property_list & = {})
       : devices_{plt.get_devices()} {}
 
-  explicit context(const platform &plt, async_handler,
+  explicit context(const platform &plt, async_handler paras_ah,
                    const property_list & = {})
-      : devices_{plt.get_devices()} {}
+      : devices_{plt.get_devices()} {
+    if (paras_ah)
+      async_ = std::make_shared<async_handler>(paras_ah);
+  }
 
   backend get_backend() const noexcept {
     return devices_.empty() ? backend::host : devices_.front().get_backend();
   }
 
   platform get_platform() const {
-    return devices_.empty() ? platform("host")
-                            : devices_.front().get_platform();
+    return devices_.empty() ? platform() : devices_.front().get_platform();
   }
 
   std::vector<device> get_devices() const { return devices_; }
@@ -121,10 +135,26 @@ public:
 
   std::shared_ptr<int> get_id_() const noexcept { return id_; }
 
+  std::shared_ptr<async_handler> paras_async_handler() const { return async_; }
+
 private:
+  std::shared_ptr<async_handler> async_;
   std::vector<device> devices_;
   std::shared_ptr<int> id_{std::make_shared<int>()};
 };
+
+namespace detail {
+inline context paras_default_context(const platform &p) {
+  static std::mutex m;
+  static std::vector<std::pair<platform, context>> known;
+  std::lock_guard<std::mutex> lock(m);
+  for (auto &e : known)
+    if (e.first == p)
+      return e.second;
+  known.emplace_back(p, context(p));
+  return known.back().second;
+}
+} // namespace detail
 
 inline exception::exception(const context &ctx, std::error_code ec,
                             const std::string &what_arg)
@@ -144,7 +174,12 @@ inline exception::exception(const context &ctx, int ev,
                             const std::error_category &cat)
     : exception(ctx, std::error_code(ev, cat)) {}
 
-inline context exception::get_context() const { return *context_; }
+inline context exception::get_context() const {
+  if (!context_)
+    throw exception(make_error_code(errc::invalid),
+                    "sycl::exception has no associated context");
+  return *context_;
+}
 
 template <>
 inline typename info::context::platform::return_type
@@ -195,5 +230,35 @@ template <> struct hash<sycl::context> {
   }
 };
 } // namespace std
+
+namespace sycl {
+namespace property {
+namespace buffer {
+class context_bound {
+  context ctx_;
+
+public:
+  context_bound(context boundContext) : ctx_(boundContext) {}
+  context get_context() const { return ctx_; }
+};
+} // namespace buffer
+namespace image {
+class context_bound {
+  context ctx_;
+
+public:
+  context_bound(context boundContext) : ctx_(boundContext) {}
+  context get_context() const { return ctx_; }
+};
+} // namespace image
+} // namespace property
+
+namespace detail {
+template <>
+struct is_property<property::buffer::context_bound> : std::true_type {};
+template <>
+struct is_property<property::image::context_bound> : std::true_type {};
+} // namespace detail
+} // namespace sycl
 
 #endif

@@ -27,6 +27,10 @@
 #include "range.hpp"
 
 namespace sycl {
+
+class context;
+class device;
+
 namespace info {
 
 enum class event_command_status : unsigned int { submitted, running, complete };
@@ -42,15 +46,15 @@ struct command_execution_status {
 namespace event_profiling {
 
 struct command_submit {
-  using return_type = unsigned long long;
+  using return_type = std::uint64_t;
 };
 
 struct command_start {
-  using return_type = unsigned long long;
+  using return_type = std::uint64_t;
 };
 
 struct command_end {
-  using return_type = unsigned long long;
+  using return_type = std::uint64_t;
 };
 
 } // namespace event_profiling
@@ -106,6 +110,21 @@ struct compile_sub_group_size {
 };
 
 } // namespace kernel_device_specific
+
+namespace queue {
+
+struct context {
+  using return_type = sycl::context;
+};
+
+struct device {
+  using return_type = sycl::device;
+};
+
+} // namespace queue
+
+using queue_context_t = queue::context;
+using queue_device_t = queue::device;
 
 } // namespace info
 } // namespace sycl

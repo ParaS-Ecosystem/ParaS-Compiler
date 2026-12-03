@@ -21,12 +21,12 @@
 #ifndef __PARAS_ND_ITEM_HPP__
 #define __PARAS_ND_ITEM_HPP__
 
-#include "id.hpp"
-#include "range.hpp"
 #include "group.hpp"
+#include "id.hpp"
 #include "nd_range.hpp"
-#include "kem_gpu/gpu_utilities.hpp"
+#include "range.hpp"
 #include "sub_group.hpp"
+#include "kem_gpu/gpu_utilities.hpp"
 
 namespace sycl {
 
@@ -50,6 +50,15 @@ public:
           range<Dimensions> local_r, range<Dimensions> group_r)
       : gid_(global_id), lid_(local_id), grp_(group_id),
         global_range_(global_r), local_range_(local_r), group_range_(group_r) {}
+
+  PARAS_KERNEL_HD friend bool operator==(const nd_item &a, const nd_item &b) {
+    return a.gid_ == b.gid_ && a.lid_ == b.lid_ && a.grp_ == b.grp_ &&
+           a.global_range_ == b.global_range_ &&
+           a.local_range_ == b.local_range_ && a.group_range_ == b.group_range_;
+  }
+  PARAS_KERNEL_HD friend bool operator!=(const nd_item &a, const nd_item &b) {
+    return !(a == b);
+  }
 
   PARAS_KERNEL_HD
   id<Dimensions> get_global_id() const { return gid_; }
@@ -131,32 +140,25 @@ public:
   sycl::sub_group get_sub_group() const { return sycl::sub_group{}; }
 
   PARAS_KERNEL_HD
-  void
-  barrier(access::fence_space = access::fence_space::global_and_local) const {
-    paras_syncthreads();
-  }
+  void barrier(access::fence_space) const { paras_syncthreads(); }
 
   PARAS_KERNEL_HD
   void barrier(memory_scope) const { paras_syncthreads(); }
 
-  template <typename dataT>
-  PARAS_KERNEL_HD device_event async_work_group_copy(
-      decorated_local_ptr<dataT> dest, decorated_global_ptr<dataT> src,
-      std::size_t numElements, std::size_t srcStride = 1) const {
-    return get_group().async_work_group_copy(dest, src, numElements, srcStride);
+  template <typename DPtr, typename SPtr>
+  PARAS_KERNEL_HD device_event async_work_group_copy(DPtr dest, SPtr src,
+                                                     size_t n) const {
+    return detail::wg_async_copy(dest, src, n, 1);
   }
-
-  template <typename dataT>
-  PARAS_KERNEL_HD device_event async_work_group_copy(
-      decorated_global_ptr<dataT> dest, decorated_local_ptr<dataT> src,
-      std::size_t numElements, std::size_t destStride = 1) const {
-    return get_group().async_work_group_copy(dest, src, numElements,
-                                             destStride);
+  template <typename DPtr, typename SPtr>
+  PARAS_KERNEL_HD device_event async_work_group_copy(DPtr dest, SPtr src,
+                                                     size_t n,
+                                                     size_t stride) const {
+    return detail::wg_async_copy(dest, src, n, stride);
   }
-
-  template <typename... EventTN>
-  PARAS_KERNEL_HD void wait_for(EventTN... events) const {
-    get_group().wait_for(events...);
+  template <typename... Events>
+  PARAS_KERNEL_HD void wait_for(Events... events) const {
+    (events.wait(), ...);
   }
 };
 

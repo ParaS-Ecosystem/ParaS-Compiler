@@ -1,0 +1,13 @@
+#!/bin/bash
+real="${PARAS_REAL_NVLINK_WRAPPER:?PARAS_REAL_NVLINK_WRAPPER is not set}"
+args=()
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --options-file=*) args+=("@${1#--options-file=}") ;;
+    --options-file) shift; args+=("@$1") ;;
+    --options-file*) args+=("@${1#--options-file}") ;;
+    *) args+=("$1") ;;
+  esac
+  shift
+done
+exec "$real" "${args[@]}"

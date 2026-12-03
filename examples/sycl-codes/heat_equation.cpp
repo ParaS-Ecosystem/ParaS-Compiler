@@ -100,8 +100,8 @@ int main(int argc, char *argv[]) {
       << "\n"
       << LINE << "\n";
 
-  free(u, q);
-  free(u_tmp, q);
+  sycl::free(u, q);
+  sycl::free(u_tmp, q);
   return 0;
 }
 

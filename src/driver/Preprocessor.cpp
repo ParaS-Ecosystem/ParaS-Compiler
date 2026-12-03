@@ -18,18 +18,17 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-#include "paras/Preprocessor.hpp"
-#include "paras/ParaSTempDir.hpp"
 #include "llvm/ADT/SmallString.h"
 #include "llvm/Support/FileSystem.h"
 #include "llvm/Support/raw_ostream.h"
 
-namespace preprocessor {
+#include "paras/Preprocessor.hpp"
 
+namespace preprocessor {
 std::string generate_output_filename() {
-  std::string model = parasTempDir() + "/paras_pp_%%%%%%%%.cpp";
   llvm::SmallString<128> result;
-  if (std::error_code EC = llvm::sys::fs::createUniqueFile(model, result)) {
+  if (std::error_code EC =
+          llvm::sys::fs::createTemporaryFile("paras_pp", "cpp", result)) {
     llvm::errs() << "paras: cannot create temp file: " << EC.message() << "\n";
     exit(EXIT_FAILURE);
   }
@@ -90,6 +89,7 @@ void process_file(const std::string &inputfile, const std::string &outputfile,
       inserted = true;
     }
   }
+
   fin.close();
   fout.close();
 }

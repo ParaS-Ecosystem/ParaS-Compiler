@@ -21,7 +21,7 @@
 #ifndef __PARAS_DATA_TYPES_HPP__
 #define __PARAS_DATA_TYPES_HPP__
 
-#include <limits>
+#include <cmath>
 #include <cstdint>
 #include <cstddef>
 #include <cstring>
@@ -29,6 +29,7 @@
 #include <type_traits>
 #include <utility>
 #include "kem_gpu/gpu_utilities.hpp"
+#include "half.hpp"
 
 namespace sycl {
 
@@ -131,12 +132,32 @@ private:
     }
   }
 
+  template <typename U, typename = void>
+  struct paras_arg_count : std::integral_constant<int, 0> {};
+  template <typename U>
+  struct paras_arg_count<U, std::enable_if_t<std::is_convertible_v<U, T>>>
+      : std::integral_constant<int, 1> {};
+  template <typename U>
+  struct paras_arg_count<
+      U, std::enable_if_t<!std::is_convertible_v<U, T> && (U::size() > 0)>>
+      : std::integral_constant<int, static_cast<int>(U::size())>{};
+
 public:
-  template <typename... Args,
-            typename = std::enable_if_t<(sizeof...(Args) >= 1)>>
+  template <typename... Args, typename = std::enable_if_t<
+                                  (sizeof...(Args) >= 2) &&
+                                  ((paras_arg_count<Args>::value + ...) == N) &&
+                                  ((paras_arg_count<Args>::value > 0) && ...)>>
   PARAS_KERNEL_HD constexpr vec(Args... args) noexcept : data{} {
     int idx = 0;
     ((idx = paras_fill_component(data, idx, args)), ...);
+  }
+
+  template <typename Arg,
+            typename = std::enable_if_t<(paras_arg_count<Arg>::value == N) &&
+                                        (paras_arg_count<Arg>::value > 0)>,
+            typename = void>
+  PARAS_KERNEL_HD explicit constexpr vec(Arg arg) noexcept : data{} {
+    paras_fill_component(data, 0, arg);
   }
 
   PARAS_KERNEL_HD
@@ -1388,7 +1409,6 @@ public:
 
   template <elem... Indices> struct swizzle_ref {
     T *base;
-
     using value_type = T;
     using element_type = T;
 
@@ -1649,16 +1669,11 @@ public:
       return tmp;
     }
 
-    template <int M = static_cast<int>(sizeof...(Indices)),
-              std::enable_if_t<(M > 1), int> = 0>
-    PARAS_KERNEL_HD operator vec<T, M>() const noexcept {
-      return vec<T, M>{base[static_cast<int>(Indices)]...};
-    }
-
-    template <int M = static_cast<int>(sizeof...(Indices)),
-              std::enable_if_t<M == 1, int> = 0>
-    PARAS_KERNEL_HD explicit operator vec<T, M>() const noexcept {
-      return vec<T, M>{base[static_cast<int>(Indices)]...};
+    PARAS_KERNEL_HD
+    explicit
+    operator vec<T, static_cast<int>(sizeof...(Indices))>() const noexcept {
+      return vec<T, static_cast<int>(sizeof...(Indices))>{
+          base[static_cast<int>(Indices)]...};
     }
 
     template <int M = static_cast<int>(sizeof...(Indices)),
@@ -2447,9 +2462,28 @@ public:
 
   template <typename ConvertT, rounding_mode Mode = rounding_mode::automatic>
   PARAS_KERNEL_HD vec<ConvertT, N> convert() const noexcept {
+    constexpr bool fp_src =
+        std::is_floating_point_v<T> || std::is_same_v<T, half>;
+    constexpr bool int_dst = std::is_integral_v<ConvertT>;
     vec<ConvertT, N> result;
-    for (int i = 0; i < N; ++i)
-      result.data[i] = static_cast<ConvertT>(data[i]);
+    for (int i = 0; i < N; ++i) {
+      if constexpr (fp_src && int_dst) {
+        using F = std::conditional_t<std::is_same_v<T, double>, double, float>;
+        const F x = static_cast<F>(data[i]);
+        F r;
+        if constexpr (Mode == rounding_mode::rtz)
+          r = trunc(x);
+        else if constexpr (Mode == rounding_mode::rtp)
+          r = ceil(x);
+        else if constexpr (Mode == rounding_mode::rtn)
+          r = floor(x);
+        else
+          r = rint(x);
+        result.data[i] = static_cast<ConvertT>(r);
+      } else {
+        result.data[i] = static_cast<ConvertT>(data[i]);
+      }
+    }
     return result;
   }
 
@@ -2458,7 +2492,7 @@ public:
                   "as<>() requires the source and destination vec to have the "
                   "same total byte size");
     asVecType result;
-    std::memcpy(&result, this, sizeof(vec));
+    __builtin_memcpy(&result, this, sizeof(vec));
     return result;
   }
 
@@ -2491,144 +2525,6 @@ using int4 = vec<std::int32_t, 4>;
 using uint2 = vec<std::uint32_t, 2>;
 using uint3 = vec<std::uint32_t, 3>;
 using uint4 = vec<std::uint32_t, 4>;
-
-class half {
-public:
-  PARAS_KERNEL_HD
-  constexpr half() noexcept : bits_(0) {}
-
-  PARAS_KERNEL_HD
-  half(float v) noexcept : bits_(float_to_half_bits(v)) {}
-
-  PARAS_KERNEL_HD
-  operator float() const noexcept { return half_bits_to_float(bits_); }
-
-  PARAS_KERNEL_HD
-  half &operator=(float v) noexcept {
-    bits_ = float_to_half_bits(v);
-    return *this;
-  }
-
-  PARAS_KERNEL_HD
-  half &operator++() noexcept {
-    *this = static_cast<float>(*this) + 1.0f;
-    return *this;
-  }
-  PARAS_KERNEL_HD
-  half operator++(int) noexcept {
-    half tmp(*this);
-    ++(*this);
-    return tmp;
-  }
-
-  PARAS_KERNEL_HD
-  half &operator--() noexcept {
-    *this = static_cast<float>(*this) - 1.0f;
-    return *this;
-  }
-  PARAS_KERNEL_HD
-  half operator--(int) noexcept {
-    half tmp(*this);
-    --(*this);
-    return tmp;
-  }
-
-  PARAS_KERNEL_HD
-  half &operator+=(half rhs) noexcept {
-    *this = static_cast<float>(*this) + static_cast<float>(rhs);
-    return *this;
-  }
-  PARAS_KERNEL_HD
-  half &operator-=(half rhs) noexcept {
-    *this = static_cast<float>(*this) - static_cast<float>(rhs);
-    return *this;
-  }
-
-  PARAS_KERNEL_HD
-  half &operator*=(half rhs) noexcept {
-    *this = static_cast<float>(*this) * static_cast<float>(rhs);
-    return *this;
-  }
-  PARAS_KERNEL_HD
-  half &operator/=(half rhs) noexcept {
-    *this = static_cast<float>(*this) / static_cast<float>(rhs);
-    return *this;
-  }
-
-private:
-  std::uint16_t bits_;
-
-  PARAS_KERNEL_HD
-  static std::uint16_t float_to_half_bits(float f) noexcept {
-    std::uint32_t x;
-    std::memcpy(&x, &f, sizeof(x));
-    std::uint32_t sign = (x >> 16) & 0x8000u;
-    std::int32_t exp = static_cast<std::int32_t>((x >> 23) & 0xFF) - 127 + 15;
-    std::uint32_t mant = x & 0x7FFFFFu;
-
-    if (((x >> 23) & 0xFF) == 0xFF) {
-      return static_cast<std::uint16_t>(sign | 0x7C00u | (mant ? 0x200u : 0u));
-    }
-    if (exp <= 0) {
-      if (exp < -10)
-        return static_cast<std::uint16_t>(sign);
-      mant |= 0x800000u;
-      std::uint32_t shift = static_cast<std::uint32_t>(14 - exp);
-      std::uint32_t half_mant = mant >> shift;
-      if ((mant >> (shift - 1)) & 1u)
-        ++half_mant;
-      return static_cast<std::uint16_t>(sign | half_mant);
-    }
-    if (exp >= 0x1F) {
-      return static_cast<std::uint16_t>(sign | 0x7C00u);
-    }
-    std::uint32_t half_mant = mant >> 13;
-    if (mant & 0x1000u) {
-      ++half_mant;
-      if (half_mant == 0x400u) {
-        half_mant = 0;
-        ++exp;
-        if (exp >= 0x1F)
-          return static_cast<std::uint16_t>(sign | 0x7C00u);
-      }
-    }
-    return static_cast<std::uint16_t>(
-        sign | (static_cast<std::uint32_t>(exp) << 10) | half_mant);
-  }
-
-  PARAS_KERNEL_HD
-  static float half_bits_to_float(std::uint16_t h) noexcept {
-    std::uint32_t sign = static_cast<std::uint32_t>(h & 0x8000u) << 16;
-    std::uint32_t exp = (h >> 10) & 0x1Fu;
-    std::uint32_t mant = h & 0x3FFu;
-    std::uint32_t bits;
-
-    if (exp == 0) {
-      if (mant == 0) {
-        bits = sign;
-      } else {
-        std::uint32_t e = 1;
-        while ((mant & 0x400u) == 0u) {
-          mant <<= 1;
-          --e;
-        }
-        mant &= 0x3FFu;
-        std::uint32_t fexp =
-            static_cast<std::uint32_t>(127 - 15 + static_cast<int>(e));
-        bits = sign | (fexp << 23) | (mant << 13);
-      }
-    } else if (exp == 0x1F) {
-      bits = sign | 0x7F800000u | (mant << 13);
-    } else {
-      std::uint32_t fexp = exp - 15 + 127;
-      bits = sign | (fexp << 23) | (mant << 13);
-    }
-
-    float f;
-    std::memcpy(&f, &bits, sizeof(f));
-    return f;
-  }
-};
 
 using char2 = vec<std::int8_t, 2>;
 using char3 = vec<std::int8_t, 3>;
@@ -2679,303 +2575,6 @@ using double3 = vec<double, 3>;
 using double4 = vec<double, 4>;
 using double8 = vec<double, 8>;
 using double16 = vec<double, 16>;
-
-template <typename T, std::size_t N> class marray {
-public:
-  using value_type = T;
-
-  T data[N];
-
-  PARAS_KERNEL_HD
-  constexpr marray() noexcept : data{} {}
-
-  PARAS_KERNEL_HD
-  explicit constexpr marray(const T &v) noexcept {
-    for (std::size_t i = 0; i < N; ++i)
-      data[i] = v;
-  }
-
-  template <typename... Args, typename = std::enable_if_t<sizeof...(Args) == N>>
-  PARAS_KERNEL_HD constexpr marray(Args... args) noexcept
-      : data{static_cast<T>(args)...} {}
-
-  PARAS_KERNEL_HD
-  static constexpr std::size_t size() noexcept { return N; }
-
-  PARAS_KERNEL_HD
-  T &operator[](std::size_t i) noexcept { return data[i]; }
-
-  PARAS_KERNEL_HD
-  const T &operator[](std::size_t i) const noexcept { return data[i]; }
-
-  using iterator = T *;
-  using const_iterator = const T *;
-
-  PARAS_KERNEL_HD
-  iterator begin() noexcept { return data; }
-  PARAS_KERNEL_HD
-  const_iterator begin() const noexcept { return data; }
-
-  PARAS_KERNEL_HD
-  iterator end() noexcept { return data + N; }
-  PARAS_KERNEL_HD
-  const_iterator end() const noexcept { return data + N; }
-
-  PARAS_KERNEL_HD
-  marray &operator+=(const marray &rhs) noexcept {
-    for (std::size_t i = 0; i < N; ++i)
-      data[i] += rhs.data[i];
-    return *this;
-  }
-  PARAS_KERNEL_HD
-  marray &operator+=(const T &rhs) noexcept {
-    for (std::size_t i = 0; i < N; ++i)
-      data[i] += rhs;
-    return *this;
-  }
-
-  PARAS_KERNEL_HD
-  marray &operator-=(const marray &rhs) noexcept {
-    for (std::size_t i = 0; i < N; ++i)
-      data[i] -= rhs.data[i];
-    return *this;
-  }
-
-  PARAS_KERNEL_HD
-  marray &operator-=(const T &rhs) noexcept {
-    for (std::size_t i = 0; i < N; ++i)
-      data[i] -= rhs;
-    return *this;
-  }
-
-  PARAS_KERNEL_HD
-  marray &operator*=(const marray &rhs) noexcept {
-    for (std::size_t i = 0; i < N; ++i)
-      data[i] *= rhs.data[i];
-    return *this;
-  }
-  PARAS_KERNEL_HD
-  marray &operator*=(const T &rhs) noexcept {
-    for (std::size_t i = 0; i < N; ++i)
-      data[i] *= rhs;
-    return *this;
-  }
-
-  PARAS_KERNEL_HD
-  marray &operator/=(const marray &rhs) noexcept {
-    for (std::size_t i = 0; i < N; ++i)
-      data[i] /= rhs.data[i];
-    return *this;
-  }
-  PARAS_KERNEL_HD
-  marray &operator/=(const T &rhs) noexcept {
-    for (std::size_t i = 0; i < N; ++i)
-      data[i] /= rhs;
-    return *this;
-  }
-
-  PARAS_KERNEL_HD
-  marray &operator%=(const marray &rhs) noexcept {
-    for (std::size_t i = 0; i < N; ++i)
-      data[i] %= rhs.data[i];
-    return *this;
-  }
-  PARAS_KERNEL_HD
-  marray &operator%=(const T &rhs) noexcept {
-    for (std::size_t i = 0; i < N; ++i)
-      data[i] %= rhs;
-    return *this;
-  }
-
-  PARAS_KERNEL_HD
-  marray &operator&=(const marray &rhs) noexcept {
-    for (std::size_t i = 0; i < N; ++i)
-      data[i] &= rhs.data[i];
-    return *this;
-  }
-  PARAS_KERNEL_HD
-  marray &operator&=(const T &rhs) noexcept {
-    for (std::size_t i = 0; i < N; ++i)
-      data[i] &= rhs;
-    return *this;
-  }
-
-  PARAS_KERNEL_HD
-  marray &operator|=(const marray &rhs) noexcept {
-    for (std::size_t i = 0; i < N; ++i)
-      data[i] |= rhs.data[i];
-    return *this;
-  }
-  PARAS_KERNEL_HD
-  marray &operator|=(const T &rhs) noexcept {
-    for (std::size_t i = 0; i < N; ++i)
-      data[i] |= rhs;
-    return *this;
-  }
-
-  PARAS_KERNEL_HD
-  marray &operator^=(const marray &rhs) noexcept {
-    for (std::size_t i = 0; i < N; ++i)
-      data[i] ^= rhs.data[i];
-    return *this;
-  }
-  PARAS_KERNEL_HD
-  marray &operator^=(const T &rhs) noexcept {
-    for (std::size_t i = 0; i < N; ++i)
-      data[i] ^= rhs;
-    return *this;
-  }
-
-  PARAS_KERNEL_HD
-  marray &operator<<=(const marray &rhs) noexcept {
-    for (std::size_t i = 0; i < N; ++i)
-      data[i] <<= rhs.data[i];
-    return *this;
-  }
-  PARAS_KERNEL_HD
-  marray &operator<<=(const T &rhs) noexcept {
-    for (std::size_t i = 0; i < N; ++i)
-      data[i] <<= rhs;
-    return *this;
-  }
-
-  PARAS_KERNEL_HD
-  marray &operator>>=(const marray &rhs) noexcept {
-    for (std::size_t i = 0; i < N; ++i)
-      data[i] >>= rhs.data[i];
-    return *this;
-  }
-  PARAS_KERNEL_HD
-  marray &operator>>=(const T &rhs) noexcept {
-    for (std::size_t i = 0; i < N; ++i)
-      data[i] >>= rhs;
-    return *this;
-  }
-
-  PARAS_KERNEL_HD
-  marray operator+() const noexcept { return *this; }
-  PARAS_KERNEL_HD
-  marray operator-() const noexcept {
-    marray result;
-    for (std::size_t i = 0; i < N; ++i)
-      result.data[i] = -data[i];
-    return result;
-  }
-
-  PARAS_KERNEL_HD
-  marray<bool, N> operator!() const noexcept {
-    marray<bool, N> result{};
-    for (std::size_t i = 0; i < N; ++i)
-      result[i] = !data[i];
-    return result;
-  }
-
-  PARAS_KERNEL_HD
-  marray operator~() const noexcept {
-    marray result;
-    for (std::size_t i = 0; i < N; ++i) {
-      result.data[i] = ~data[i];
-    }
-    return result;
-  }
-
-  PARAS_KERNEL_HD
-  marray &operator++() noexcept {
-    for (std::size_t i = 0; i < N; ++i)
-      ++data[i];
-    return *this;
-  }
-  PARAS_KERNEL_HD
-  marray operator++(int) noexcept {
-    marray tmp(*this);
-    ++(*this);
-    return tmp;
-  }
-  PARAS_KERNEL_HD
-  marray &operator--() noexcept {
-    for (std::size_t i = 0; i < N; ++i)
-      --data[i];
-    return *this;
-  }
-  PARAS_KERNEL_HD
-  marray operator--(int) noexcept {
-    marray tmp(*this);
-    --(*this);
-    return tmp;
-  }
-};
-
-using mfloat2 = marray<float, 2>;
-using mfloat3 = marray<float, 3>;
-using mfloat4 = marray<float, 4>;
-using mfloat8 = marray<float, 8>;
-using mfloat16 = marray<float, 16>;
-
-using mdouble2 = marray<double, 2>;
-using mdouble3 = marray<double, 3>;
-using mdouble4 = marray<double, 4>;
-using mdouble8 = marray<double, 8>;
-using mdouble16 = marray<double, 16>;
-
-using mbool2 = marray<bool, 2>;
-using mbool3 = marray<bool, 3>;
-using mbool4 = marray<bool, 4>;
-using mbool8 = marray<bool, 8>;
-using mbool16 = marray<bool, 16>;
-
-using mchar2 = marray<int8_t, 2>;
-using mchar3 = marray<int8_t, 3>;
-using mchar4 = marray<int8_t, 4>;
-using mchar8 = marray<int8_t, 8>;
-using mchar16 = marray<int8_t, 16>;
-
-using muchar2 = marray<uint8_t, 2>;
-using muchar3 = marray<uint8_t, 3>;
-using muchar4 = marray<uint8_t, 4>;
-using muchar8 = marray<uint8_t, 8>;
-using muchar16 = marray<uint8_t, 16>;
-
-using mshort2 = marray<int16_t, 2>;
-using mshort3 = marray<int16_t, 3>;
-using mshort4 = marray<int16_t, 4>;
-using mshort8 = marray<int16_t, 8>;
-using mshort16 = marray<int16_t, 16>;
-
-using mushort2 = marray<uint16_t, 2>;
-using mushort3 = marray<uint16_t, 3>;
-using mushort4 = marray<uint16_t, 4>;
-using mushort8 = marray<uint16_t, 8>;
-using mushort16 = marray<uint16_t, 16>;
-
-using mint2 = marray<int32_t, 2>;
-using mint3 = marray<int32_t, 3>;
-using mint4 = marray<int32_t, 4>;
-using mint8 = marray<int32_t, 8>;
-using mint16 = marray<int32_t, 16>;
-
-using muint2 = marray<uint32_t, 2>;
-using muint3 = marray<uint32_t, 3>;
-using muint4 = marray<uint32_t, 4>;
-using muint8 = marray<uint32_t, 8>;
-using muint16 = marray<uint32_t, 16>;
-
-using mlong2 = marray<int64_t, 2>;
-using mlong3 = marray<int64_t, 3>;
-using mlong4 = marray<int64_t, 4>;
-using mlong8 = marray<int64_t, 8>;
-using mlong16 = marray<int64_t, 16>;
-
-using mulong2 = marray<uint64_t, 2>;
-using mulong3 = marray<uint64_t, 3>;
-using mulong4 = marray<uint64_t, 4>;
-using mulong8 = marray<uint64_t, 8>;
-using mulong16 = marray<uint64_t, 16>;
-
-using mhalf2 = marray<half, 2>;
-using mhalf3 = marray<half, 3>;
-using mhalf4 = marray<half, 4>;
-using mhalf8 = marray<half, 8>;
-using mhalf16 = marray<half, 16>;
 
 using char2 = vec<int8_t, 2>;
 using char3 = vec<int8_t, 3>;
@@ -3043,93 +2642,43 @@ using half4 = vec<half, 4>;
 using half8 = vec<half, 8>;
 using half16 = vec<half, 16>;
 
+namespace detail {
+#if defined(__HIP_DEVICE_COMPILE__)
+template <typename To> struct bit_cast_mem_result : To {
+  PARAS_KERNEL_HD bit_cast_mem_result() {}
+  PARAS_KERNEL_HD bit_cast_mem_result(const bit_cast_mem_result &o) : To() {
+    __builtin_memcpy(static_cast<void *>(static_cast<To *>(this)),
+                     static_cast<const To *>(&o), sizeof(To));
+  }
+  PARAS_KERNEL_HD bit_cast_mem_result &operator=(const bit_cast_mem_result &o) {
+    __builtin_memcpy(static_cast<void *>(static_cast<To *>(this)),
+                     static_cast<const To *>(&o), sizeof(To));
+    return *this;
+  }
+};
+template <typename To>
+inline constexpr bool bit_cast_via_memory =
+    std::is_class_v<To> && !std::is_final_v<To> && sizeof(To) == 1 &&
+    std::is_default_constructible_v<To>;
+template <typename To>
+using bit_cast_result_t =
+    std::conditional_t<bit_cast_via_memory<To>, bit_cast_mem_result<To>, To>;
+#else
+template <typename To> using bit_cast_result_t = To;
+#endif
+} // namespace detail
+
 template <typename To, typename From>
-PARAS_KERNEL_HD To bit_cast(const From &from) noexcept {
+PARAS_KERNEL_HD detail::bit_cast_result_t<To>
+bit_cast(const From &from) noexcept {
   static_assert(sizeof(To) == sizeof(From),
                 "sycl::bit_cast requires equally-sized types");
-  To to;
-  std::memcpy(&to, &from, sizeof(To));
+  detail::bit_cast_result_t<To> to;
+  __builtin_memcpy(static_cast<void *>(static_cast<To *>(&to)), &from,
+                   sizeof(To));
   return to;
 }
 
 } // namespace sycl
-
-namespace std {
-
-template <> class numeric_limits<sycl::half> {
-public:
-  static constexpr bool is_specialized = true;
-
-  PARAS_KERNEL_HD static sycl::half min() noexcept {
-    return sycl::half(6.103515625e-05f);
-  }
-
-  PARAS_KERNEL_HD static sycl::half max() noexcept {
-    return sycl::half(65504.0f);
-  }
-
-  PARAS_KERNEL_HD static sycl::half lowest() noexcept {
-    return sycl::half(-65504.0f);
-  }
-
-  static constexpr int digits = 11;
-  static constexpr int digits10 = 3;
-  static constexpr int max_digits10 = 5;
-
-  static constexpr bool is_signed = true;
-  static constexpr bool is_integer = false;
-  static constexpr bool is_exact = false;
-
-  static constexpr int radix = 2;
-
-  PARAS_KERNEL_HD static sycl::half epsilon() noexcept {
-    return sycl::half(0.0009765625f);
-  }
-
-  PARAS_KERNEL_HD static sycl::half round_error() noexcept {
-    return sycl::half(0.5f);
-  }
-
-  static constexpr int min_exponent = -13;
-  static constexpr int min_exponent10 = -4;
-
-  static constexpr int max_exponent = 16;
-  static constexpr int max_exponent10 = 4;
-
-  static constexpr bool has_infinity = true;
-  static constexpr bool has_quiet_NaN = true;
-  static constexpr bool has_signaling_NaN = true;
-
-  static constexpr float_denorm_style has_denorm = denorm_present;
-
-  static constexpr bool has_denorm_loss = false;
-
-  PARAS_KERNEL_HD static sycl::half infinity() noexcept {
-    return sycl::half(__builtin_inff());
-  }
-
-  PARAS_KERNEL_HD static sycl::half quiet_NaN() noexcept {
-    return sycl::half(__builtin_nanf(""));
-  }
-
-  PARAS_KERNEL_HD static sycl::half signaling_NaN() noexcept {
-    return sycl::half(__builtin_nansf(""));
-  }
-
-  PARAS_KERNEL_HD static sycl::half denorm_min() noexcept {
-    return sycl::half(5.960464477539063e-08f);
-  }
-
-  static constexpr bool is_iec559 = true;
-  static constexpr bool is_bounded = true;
-  static constexpr bool is_modulo = false;
-
-  static constexpr bool traps = false;
-  static constexpr bool tinyness_before = false;
-
-  static constexpr float_round_style round_style = round_to_nearest;
-};
-
-} // namespace std
 
 #endif

@@ -50,11 +50,7 @@ enum class decorated {
   read_write,
 };
 
-enum class fence_space : char {
-  local_space,
-  global_space,
-  global_and_local
-}; // enum class fence_space
+enum class fence_space : char { local_space, global_space, global_and_local };
 
 enum class placeholder { false_t, true_t };
 

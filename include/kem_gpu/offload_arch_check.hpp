@@ -23,8 +23,8 @@
 
 #include <cstdlib>
 #include <string>
-#include <vector>
 
+#include "kem_gpu/gpu_runtime_api.hpp"
 #include "kem_gpu/gpu_utilities.hpp"
 #include "sycl/exception.hpp"
 
@@ -43,22 +43,6 @@ inline int sm_number(const std::string &s) {
        ++i, ++digits)
     v = v * 10 + (s[i] - '0');
   return digits ? v : -1;
-}
-
-inline std::vector<std::string> split_arch_list(const std::string &s) {
-  std::vector<std::string> out;
-  std::size_t start = 0;
-  while (start <= s.size()) {
-    const std::size_t end = s.find(',', start);
-    const std::string item = s.substr(
-        start, end == std::string::npos ? std::string::npos : end - start);
-    if (!item.empty())
-      out.push_back(item);
-    if (end == std::string::npos)
-      break;
-    start = end + 1;
-  }
-  return out;
 }
 
 inline bool arch_check_disabled() {
@@ -86,19 +70,16 @@ inline void check_offload_arch_hip(int device_id) {
   if (hipGetDeviceProperties(&prop, device_id) != hipSuccess)
     return;
   const std::string dev = base_gfx_name(prop.gcnArchName);
-  if (dev.empty())
-    return;
-  for (const std::string &target : split_arch_list(PARAS_OFFLOAD_ARCH))
-    if (base_gfx_name(target) == dev)
-      return;
-  throw_arch_mismatch(PARAS_OFFLOAD_ARCH, dev, prop.name, "hip");
+  const std::string built = base_gfx_name(PARAS_OFFLOAD_ARCH);
+  if (!dev.empty() && dev != built)
+    throw_arch_mismatch(built, dev, prop.name, "hip");
 #else
   (void)device_id;
 #endif
 }
 #endif
 
-#if (PARAS_CUDA_BACKEND)
+#if (PARAS_CUDA_BACKEND) && !(PARAS_HIP_BACKEND)
 inline void check_offload_arch_cuda(int device_id) {
 #ifdef PARAS_OFFLOAD_ARCH
   if (arch_check_disabled())
@@ -107,12 +88,7 @@ inline void check_offload_arch_cuda(int device_id) {
   if (cudaGetDeviceProperties(&prop, device_id) != cudaSuccess)
     return;
   const int dev = prop.major * 10 + prop.minor;
-  int built = -1;
-  for (const std::string &target : split_arch_list(PARAS_OFFLOAD_ARCH)) {
-    const int sm = sm_number(target);
-    if (sm > 0 && (built < 0 || sm < built))
-      built = sm;
-  }
+  const int built = sm_number(PARAS_OFFLOAD_ARCH);
   if (built > 0 && dev < built)
     throw_arch_mismatch(PARAS_OFFLOAD_ARCH, "sm_" + std::to_string(dev),
                         prop.name, "cuda");
@@ -122,6 +98,18 @@ inline void check_offload_arch_cuda(int device_id) {
 }
 #endif
 
+} // namespace paras_detail
+
+namespace paras_detail {
+inline void check_offload_arch(int device_id) {
+#if (PARAS_HIP_BACKEND)
+  check_offload_arch_hip(device_id);
+#elif (PARAS_CUDA_BACKEND)
+  check_offload_arch_cuda(device_id);
+#else
+  (void)device_id;
+#endif
+}
 } // namespace paras_detail
 
 #endif

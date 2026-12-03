@@ -29,11 +29,9 @@
 #include <string>
 #include <unordered_map>
 #include <vector>
-
 #include "../kem_gpu/gpu_utilities.hpp"
-
-#if (PARAS_HIP_BACKEND)
-#include <hip/hip_runtime.h>
+#if PARAS_GPU_BACKEND
+#include "../kem_gpu/gpu_runtime_api.hpp"
 #endif
 
 namespace paras_extension {
@@ -111,7 +109,7 @@ public:
   using address = void *;
 
   static address alloc_bytes(size_t alignment, size_t bytes) {
-#if (PARAS_CUDA_BACKEND)
+#if PARAS_GPU_BACKEND
 
     void *ptr = nullptr;
 
@@ -128,22 +126,6 @@ public:
 
     return ptr;
 
-#elif (PARAS_HIP_BACKEND)
-
-    void *ptr = nullptr;
-
-    hipError_t err = hipMallocManaged(&ptr, bytes);
-
-    if (err != hipSuccess) {
-      std::cerr << "hipMallocManaged failed:"
-                << " bytes=" << bytes << ", error=" << hipGetErrorString(err)
-                << ", code=" << static_cast<int>(err) << "\n";
-
-      throw std::runtime_error(std::string("hipMallocManaged failed: ") +
-                               hipGetErrorString(err));
-    }
-
-    return ptr;
 #else
 
     void *ptr = nullptr;
@@ -173,19 +155,12 @@ public:
       return;
     }
 
-#if (PARAS_CUDA_BACKEND)
+#if PARAS_GPU_BACKEND
     cudaError_t err = cudaFree(ptr);
 
     if (err != cudaSuccess) {
       std::cerr << "cudaFree for local memory failed: "
                 << cudaGetErrorString(err) << "\n";
-    }
-#elif (PARAS_HIP_BACKEND)
-    hipError_t err = hipFree(ptr);
-
-    if (err != hipSuccess) {
-      std::cerr << "hipFree for local memory failed: " << hipGetErrorString(err)
-                << "\n";
     }
 #else
     std::free(ptr);

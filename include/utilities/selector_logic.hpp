@@ -69,7 +69,8 @@ inline sycl::device select_device_with_selector(const SelectorV &selector_v) {
 
   for (auto &dev : candidates) {
     int score = selector_v(dev);
-    if (score > best_score) {
+    if (score > best_score || (has_flag && score == best_score && best &&
+                               !best->is_gpu() && dev.is_gpu())) {
       best_score = score;
       best = &dev;
     }
@@ -93,12 +94,15 @@ inline sycl::device select_device_with_selector(const SelectorV &selector_v) {
     if (!best) {
       return sycl::device(device_ctor_tag{}, "No GPU present", "", "", "", 0, 0,
                           0, sycl::info::local_mem_type::none, false, false,
-                          false, -1, false);
+                          false, -1, false, false, false);
     }
     return *best;
   }
 
-  return best ? *best : sycl::device{};
+  if (!best || best_score < 0)
+    throw sycl::exception(sycl::make_error_code(sycl::errc::runtime),
+                          "no device satisfies the selector");
+  return *best;
 }
 
 inline sycl::device select_device_no_selector() {
@@ -107,7 +111,7 @@ inline sycl::device select_device_no_selector() {
   if (gpus.empty()) {
     return sycl::device(device_ctor_tag{}, "No GPU present", "", "", "", 0, 0,
                         0, sycl::info::local_mem_type::none, false, false,
-                        false, -1, false);
+                        false, -1, false, false, false);
   }
   return gpus.front();
 #else

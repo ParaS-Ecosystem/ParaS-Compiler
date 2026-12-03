@@ -23,6 +23,7 @@
 
 #include <type_traits>
 #include "id.hpp"
+#include "kernel_handler.hpp"
 #include "range.hpp"
 #include "kem_gpu/gpu_utilities.hpp"
 
@@ -39,6 +40,10 @@ public:
   PARAS_KERNEL_HD
   item(const id<Dims> &i, const range<Dims> &r) : idx_(i), range_(r) {}
 
+  template <bool W = WithOffset, typename = std::enable_if_t<W>>
+  PARAS_KERNEL_HD item(const item<Dims, false> &other)
+      : idx_(other.get_id()), range_(other.get_range()) {}
+
   PARAS_KERNEL_HD
   item(const id<Dims> &i) : idx_(i) {
     for (int d = 0; d < Dims; ++d)
@@ -54,7 +59,6 @@ public:
   PARAS_KERNEL_HD id<Dims> get_id() const { return idx_; }
   PARAS_KERNEL_HD size_t get_id(int d) const { return idx_[d]; }
   PARAS_KERNEL_HD size_t operator[](int d) const { return idx_[d]; }
-  PARAS_KERNEL_HD size_t &operator[](int d) { return idx_[d]; }
 
   PARAS_KERNEL_HD range<Dims> get_range() const { return range_; }
   PARAS_KERNEL_HD size_t get_range(int d) const { return range_[d]; }
@@ -91,8 +95,12 @@ namespace detail {
 template <int D, typename Func>
 PARAS_KERNEL_HD inline void invoke_range_kernel(const Func &f, const id<D> &idx,
                                                 const range<D> &r) {
-  if constexpr (std::is_invocable_v<const Func &, item<D>>)
+  if constexpr (std::is_invocable_v<const Func &, item<D>, kernel_handler>)
+    f(item<D>(idx, r), kernel_handler{});
+  else if constexpr (std::is_invocable_v<const Func &, item<D>>)
     f(item<D>(idx, r));
+  else if constexpr (std::is_invocable_v<const Func &, id<D>, kernel_handler>)
+    f(idx, kernel_handler{});
   else
     f(idx);
 }
