@@ -34,7 +34,7 @@ struct paras_buffers_disabled_t {};
 template <typename...> inline constexpr bool paras_buffers_enabled = false;
 
 #if PARAS_GPU_BACKEND && !PARAS_DEVICE_PASS
-inline void gpu_device_sync() { cudaDeviceSynchronize(); }
+inline void gpu_device_sync() { (void)cudaDeviceSynchronize(); }
 #else
 inline void gpu_device_sync() {}
 #endif
