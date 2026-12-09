@@ -473,22 +473,25 @@ public:
   sycl::event paras_order_done(sycl::event e) {
     if (props_.template has_property<sycl::property::queue::enable_profiling>())
       e.paras_start_profiling(sycl::event::paras_now_ns());
-    if (paras_ordered())
+    if (paras_ordered() && e.paras_state()->done.valid())
       pending_->set_tail(e);
     return e;
   }
 
   template <typename Func> sycl::event submit(Func cgf) {
+    sycl::event prev;
+    const bool ordered = paras_ordered();
+    const bool has_prev = ordered && pending_->get_tail(prev);
+    if (has_prev && prev.paras_state()->done.valid())
+      prev.paras_state()->done.wait();
     std::lock_guard<std::mutex> lock(submit_mutex_);
     const std::uint64_t t_submit = sycl::event::paras_now_ns();
     sycl::handler cgh(*this);
-    sycl::event prev;
-    const bool ordered = paras_ordered();
-    if (ordered && pending_->get_tail(prev))
+    if (has_prev)
       cgh.depends_on(prev);
     cgf(cgh);
     sycl::event e = cgh.paras_take_event();
-    if (ordered)
+    if (ordered && e.paras_state()->done.valid())
       pending_->set_tail(e);
     if (props_.template has_property<sycl::property::queue::enable_profiling>())
       e.paras_start_profiling(t_submit);
