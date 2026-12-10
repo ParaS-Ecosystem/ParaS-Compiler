@@ -31,10 +31,9 @@
 #include <cmath>
 #include <cstdint>
 #include <cstring>
-#include <memory>
-#include <new>
 #include <functional>
 #include <memory>
+#include <new>
 #include <type_traits>
 #include <vector>
 
@@ -166,14 +165,22 @@ struct image_storage {
   std::size_t count;
   std::vector<unsigned char> own;
   unsigned char *data;
-  image_storage(image_format f, std::size_t n, void *host)
-      : format(f), count(n) {
-    if (host) {
-      data = static_cast<unsigned char *>(host);
-    } else {
-      own.assign(n * 4 * image_channel_bytes(f), 0);
-      data = own.data();
-    }
+  void *final_ptr = nullptr;
+  std::shared_ptr<void> final_keep;
+  bool write_back = true;
+
+  image_storage(image_format f, std::size_t n, void *host,
+                bool host_is_final = true)
+      : format(f), count(n), own(n * 4 * image_channel_bytes(f), 0),
+        data(own.data()), final_ptr(host_is_final ? host : nullptr) {
+    if (host)
+      __builtin_memcpy(data, host, own.size());
+  }
+  image_storage(const image_storage &) = delete;
+  image_storage &operator=(const image_storage &) = delete;
+  ~image_storage() {
+    if (write_back && final_ptr && !own.empty())
+      __builtin_memcpy(final_ptr, data, own.size());
   }
   std::size_t elem_bytes() const { return 4 * image_channel_bytes(format); }
 };
@@ -432,10 +439,14 @@ DataT image_sample(const image_storage &s, const range<D> &r,
   return image_read_texel<DataT>(s, idx);
 }
 
-inline void image_check_index(std::size_t idx) {
-  if (idx == static_cast<std::size_t>(-1))
-    throw sycl::exception(make_error_code(errc::invalid),
-                          "image coordinate out of range");
+inline bool image_index_ok(std::size_t idx) {
+  if (idx != static_cast<std::size_t>(-1))
+    return true;
+#if !defined(__CUDA_ARCH__) && !defined(__HIP_DEVICE_COMPILE__)
+  throw sycl::exception(make_error_code(errc::invalid),
+                        "image coordinate out of range");
+#endif
+  return false;
 }
 } // namespace detail
 
@@ -471,15 +482,27 @@ public:
   }
 
   template <typename CoordT> DataT read(const CoordT &coords) const {
+#if defined(__CUDA_ARCH__) || defined(__HIP_DEVICE_COMPILE__)
+    (void)coords;
+    return DataT{};
+#else
     std::size_t idx = detail::image_index(r_, coords);
-    detail::image_check_index(idx);
+    if (idx == static_cast<std::size_t>(-1))
+      return DataT{};
     return detail::image_read_texel<DataT>(*st_, idx);
+#endif
   }
   template <typename CoordT>
   void write(const CoordT &coords, const DataT &color) const {
+#if defined(__CUDA_ARCH__) || defined(__HIP_DEVICE_COMPILE__)
+    (void)coords;
+    (void)color;
+#else
     std::size_t idx = detail::image_index(r_, coords);
-    detail::image_check_index(idx);
+    if (idx == static_cast<std::size_t>(-1))
+      return;
     detail::image_write_texel(*st_, idx, color);
+#endif
   }
 
   friend bool operator==(const unsampled_image_accessor &a,
@@ -526,17 +549,18 @@ public:
                           "property not present");
   }
 
-  template <typename CoordT> DataT read(const CoordT &coords) const noexcept {
+  template <typename CoordT> DataT read(const CoordT &coords) const {
     std::size_t idx = detail::image_index(r_, coords);
-    if (idx == static_cast<std::size_t>(-1))
+    if (!detail::image_index_ok(idx))
       return DataT{};
     return detail::image_read_texel<DataT>(*st_, idx);
   }
   template <typename CoordT>
-  void write(const CoordT &coords, const DataT &color) const noexcept {
+  void write(const CoordT &coords, const DataT &color) const {
     std::size_t idx = detail::image_index(r_, coords);
-    if (idx != static_cast<std::size_t>(-1))
-      detail::image_write_texel(*st_, idx, color);
+    if (!detail::image_index_ok(idx))
+      return;
+    detail::image_write_texel(*st_, idx, color);
   }
 
   friend bool operator==(const host_unsampled_image_accessor &a,
@@ -582,7 +606,12 @@ public:
   }
 
   template <typename CoordT> DataT read(const CoordT &coords) const noexcept {
+#if defined(__CUDA_ARCH__) || defined(__HIP_DEVICE_COMPILE__)
+    (void)coords;
+    return DataT{};
+#else
     return detail::image_sample<DataT>(*st_, r_, smp_, coords);
+#endif
   }
 
   friend bool operator==(const sampled_image_accessor &a,
@@ -677,7 +706,9 @@ public:
   unsampled_image(std::shared_ptr<void> &hostPointer, image_format format,
                   const range<Dimensions> &rangeRef,
                   const property_list &propList = {})
-      : unsampled_image(hostPointer.get(), format, rangeRef, propList) {}
+      : unsampled_image(hostPointer.get(), format, rangeRef, propList) {
+    st_->final_keep = hostPointer;
+  }
 
   range<Dimensions> get_range() const { return r_; }
   template <int D = Dimensions, typename = std::enable_if_t<(D > 1)>>
@@ -700,8 +731,22 @@ public:
   template <typename PropT> PropT get_property() const {
     return props_.template get_property<PropT>();
   }
-  template <typename DestT> void set_final_data(DestT) {}
-  void set_write_back(bool = true) {}
+  void set_final_data(std::nullptr_t = nullptr) {
+    st_->final_ptr = nullptr;
+    st_->final_keep.reset();
+  }
+  template <typename T> void set_final_data(T *finalData) {
+    st_->final_ptr = static_cast<void *>(finalData);
+    st_->final_keep.reset();
+  }
+  template <typename T> void set_final_data(std::shared_ptr<T> finalData) {
+    st_->final_ptr = static_cast<void *>(finalData.get());
+    st_->final_keep = finalData;
+  }
+  template <typename T> void set_final_data(std::weak_ptr<T> finalData) {
+    set_final_data(finalData.lock());
+  }
+  void set_write_back(bool flag = true) { st_->write_back = flag; }
 
   template <typename DataT,
             access_mode AccessMode = (std::is_const_v<DataT>
@@ -743,7 +788,7 @@ public:
                 image_sampler sampler, const range<Dimensions> &rangeRef,
                 const property_list &propList = {})
       : st_(std::make_shared<detail::image_storage>(
-            format, rangeRef.size(), const_cast<void *>(hostPointer))),
+            format, rangeRef.size(), const_cast<void *>(hostPointer), false)),
         r_(rangeRef), smp_(sampler), props_(propList) {}
   template <int D = Dimensions, typename = std::enable_if_t<(D > 1)>>
   sampled_image(const void *hostPointer, image_format format,
