@@ -604,6 +604,6 @@ void sycl::handler::paras_internal_range(std::size_t n, Func f) {
 }
 #endif
 
-inline void free(void *ptr, const threadpool &q) { sycl::free(ptr, q); }
+using sycl::free;
 
 #endif
