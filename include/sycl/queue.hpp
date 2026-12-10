@@ -139,10 +139,12 @@ public:
     event prev;
     const bool ordered = paras_ordered();
     const bool has_prev = ordered && pending_->get_tail(prev);
+    if (has_prev && prev.paras_state()->done.valid())
+      prev.paras_state()->done.wait();
 #if PARAS_GPU_BACKEND
     if (dev_.is_gpu()) {
       handler h(get_or_create_gpu_pool());
-      if (has_prev)
+      if (has_prev && !prev.paras_state()->done.valid())
         h.depends_on(prev);
       cgf(h);
       e = h.paras_take_event();
@@ -154,12 +156,12 @@ public:
 #else
       handler h(get_or_create_host_pool());
 #endif
-      if (has_prev)
+      if (has_prev && !prev.paras_state()->done.valid())
         h.depends_on(prev);
       cgf(h);
       e = h.paras_take_event();
     }
-    if (ordered)
+    if (ordered && (!dev_.is_gpu() || e.paras_state()->done.valid()))
       pending_->set_tail(e);
     if (props_.template has_property<property::queue::enable_profiling>())
       e.paras_start_profiling(t_submit);
