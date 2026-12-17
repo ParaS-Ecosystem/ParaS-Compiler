@@ -262,8 +262,8 @@ std::vector<sycl::device> detect_nvidia_gpus() {
 }
 
 static inline std::string rocm_smi_cmd(const char *args) {
-  return std::string("\"$(command -v rocm-smi || "
-                     "echo \"${ROCM_PATH:-/opt/rocm}/bin/rocm-smi\")\" ") +
+  return std::string("\"$(command -v amd-smi || "
+                     "echo \"${ROCM_PATH:-/opt/rocm}/bin/amd-smi\")\" ") +
          args + " 2>/dev/null";
 }
 
@@ -386,6 +386,47 @@ static inline std::vector<amd_gpu_info> parse_rocm_smi_product_and_vram() {
   return gpus;
 }
 
+static inline void parse_amd_smi(std::vector<amd_gpu_info> &gpus) {
+  std::vector<std::string> lines;
+  run_cmd_lines_cached("\"$(command -v amd-smi || echo "
+                       "\"${ROCM_PATH:-/opt/rocm}/bin/amd-smi\")\" "
+                       "static --asic --vram --json 2>/dev/null",
+                       lines);
+
+  auto value = [](const std::string &ln) {
+    std::string s = ln.substr(ln.find(':') + 1);
+    if (!s.empty() && s.back() == ',')
+      s.pop_back();
+    trim_inplace(s);
+    if (s.size() >= 2 && s.front() == '"' && s.back() == '"')
+      s = s.substr(1, s.size() - 2);
+    return s;
+  };
+
+  bool in_size = false;
+  for (auto &ln : lines) {
+    if (ln.rfind("\"gpu\":", 0) == 0) {
+      gpus.push_back({});
+      gpus.back().idx = std::atoi(value(ln).c_str());
+      in_size = false;
+    } else if (gpus.empty()) {
+      continue;
+    } else if (ln.rfind("\"market_name\":", 0) == 0) {
+      gpus.back().name = value(ln);
+    } else if (ln.rfind("\"target_graphics_version\":", 0) == 0) {
+      gpus.back().gfx = value(ln);
+    } else if (ln.rfind("\"size\":", 0) == 0) {
+      in_size = true;
+    } else if (in_size && ln.rfind("\"value\":", 0) == 0) {
+      // amd-smi labels this "MB", but the number is in MiB.
+      gpus.back().vram_total_bytes =
+          static_cast<std::uint64_t>(parse_ul_or0(value(ln))) * 1024ULL *
+          1024ULL;
+      in_size = false;
+    }
+  }
+}
+
 static inline std::string rocm_driver_version_clean() {
   std::vector<std::string> lines;
   if (!run_cmd_lines_cached(rocm_smi_cmd("--showdriverversion").c_str(), lines))
@@ -446,6 +487,8 @@ std::vector<sycl::device> detect_amd_gpus() {
 
 #ifdef __linux__
   auto gpus = parse_rocm_smi_product_and_vram();
+  if (gpus.empty())
+    parse_amd_smi(gpus);
   if (gpus.empty())
     return out;
 
