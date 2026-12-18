@@ -36,22 +36,6 @@
 #define PARAS_DEVICE_PASS 0
 #endif
 
-#ifndef KERNEL_GRID_CONSTANT
-#if defined(__CUDA__) && defined(__clang__)
-#if __has_attribute(grid_constant)
-#define KERNEL_GRID_CONSTANT const __grid_constant__
-#else
-#define KERNEL_GRID_CONSTANT const
-#endif
-#elif defined(__CUDACC__) &&                                                   \
-    (__CUDACC_VER_MAJOR__ > 11 ||                                              \
-     (__CUDACC_VER_MAJOR__ == 11 && __CUDACC_VER_MINOR__ >= 7))
-#define KERNEL_GRID_CONSTANT const __grid_constant__
-#else
-#define KERNEL_GRID_CONSTANT const
-#endif
-#endif
-
 #ifndef PARAS_KERNEL_HD
 #if defined(__CUDA_ARCH__) || defined(__CUDACC__) || defined(__HIP__) ||       \
     defined(__HIPCC__)
@@ -397,6 +381,18 @@ PARAS_KERNEL_HD inline PointerType indexedAddress(PointerType address,
 #define PARAS_CUDA_BACKEND 1
 #else
 #define PARAS_CUDA_BACKEND 0
+#endif
+#endif
+
+#ifndef KERNEL_GRID_CONSTANT
+#if PARAS_CUDA_BACKEND && defined(__clang__)
+#if __has_attribute(grid_constant)
+#define KERNEL_GRID_CONSTANT const __attribute__((grid_constant))
+#else
+#define KERNEL_GRID_CONSTANT const
+#endif
+#else
+#define KERNEL_GRID_CONSTANT const
 #endif
 #endif
 
