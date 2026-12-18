@@ -48,8 +48,6 @@
      (__CUDACC_VER_MAJOR__ == 11 && __CUDACC_VER_MINOR__ >= 7))
 #define KERNEL_GRID_CONSTANT const __grid_constant__
 #else
-// On HIP/AMDGPU, `const` alone allows the backend to read directly from
-// the kernarg constant buffer (addrspace 4) without a stack/scratch copy.
 #define KERNEL_GRID_CONSTANT const
 #endif
 #endif
