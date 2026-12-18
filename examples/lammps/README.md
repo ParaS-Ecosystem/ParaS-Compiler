@@ -21,7 +21,7 @@ make -j8 lmp
 ```
 
 For a GPU, set the device before cmake (and keep it set for `make`):
-`export PARAS_KK_DEVICE=cuda:sm_70` (V100) or `hip:gfx942` (MI300X).
+`export PARAS_KK_DEVICE=cuda:sm_70` or `hip:gfx942`.
 
 ## Run
 
@@ -41,20 +41,3 @@ Step 100 must match `bench/log.15Jul25.lj.fixed.g++.1`:
        100   0.7574531     -5.7585055      0             -4.6223613      0.20726105
 ```
 
-## What ParaS needed
-
-- `sycl::ext::oneapi` (`sycl/ext_oneapi.hpp`): `experimental::printf`,
-  `this_work_item::get_nd_item` / `get_sub_group` (and the older
-  `experimental::this_nd_item` / `this_sub_group`), `sub_group_mask` with
-  `group_ballot`, `group_local_memory_for_overwrite`;
-  `queue::ext_oneapi_submit_barrier` (also on the rewritten queue);
-  `backend::ext_oneapi_cuda / ext_oneapi_hip / ext_oneapi_level_zero`.
-- Core: `multi_ptr<void>` to `multi_ptr<T>` conversion,
-  `info::device::reference_count`, printing a `backend`, `<cassert>`.
-- `__SYCL_DEVICE_ONLY__` in GPU device code (SYCL 2020 5.6). Kokkos selects
-  its device code paths with it.
-- CPU backend: `sycl/paras_kokkos_compat.hpp`. Kokkos decides host or device
-  at compile time; a ParaS host kernel is host code, so the decision is
-  made at run time instead (inside a kernel = on a host-pool thread).
-  Without it the View access check aborts: "attempt to access inaccessible
-  memory space".
