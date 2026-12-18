@@ -384,4 +384,16 @@ PARAS_KERNEL_HD inline PointerType indexedAddress(PointerType address,
 #endif
 #endif
 
+#ifndef KERNEL_GRID_CONSTANT
+#if PARAS_CUDA_BACKEND && defined(__clang__)
+#if __has_attribute(grid_constant)
+#define KERNEL_GRID_CONSTANT const __attribute__((grid_constant))
+#else
+#define KERNEL_GRID_CONSTANT const
+#endif
+#else
+#define KERNEL_GRID_CONSTANT const
+#endif
+#endif
+
 #endif // End of gpu_utilities
