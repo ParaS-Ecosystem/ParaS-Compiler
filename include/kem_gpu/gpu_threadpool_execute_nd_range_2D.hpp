@@ -31,12 +31,10 @@
 #include <sycl/range.hpp>
 
 template <typename Func>
-__global__ void
-gpu_execute_nd_range_2D_kernel(std::size_t zeroLocalBytes, std::size_t global0,
-                               std::size_t global1, sycl::range<2> globalRange,
-                               sycl::range<2> localRange,
-                               sycl::range<2> groupRange,
-                               KERNEL_GRID_CONSTANT Func f) {
+__global__ void gpu_execute_nd_range_2D_kernel(
+    std::size_t zeroLocalBytes, std::size_t global0, std::size_t global1,
+    sycl::range<2> globalRange, sycl::range<2> localRange,
+    sycl::range<2> groupRange, KERNEL_GRID_CONSTANT Func f) {
   extern __shared__ unsigned char paras_dynamic_shared_memory[];
   (void)paras_dynamic_shared_memory;
   paras_zero_local_memory(zeroLocalBytes);
