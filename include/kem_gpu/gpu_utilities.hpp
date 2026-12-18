@@ -36,6 +36,24 @@
 #define PARAS_DEVICE_PASS 0
 #endif
 
+#ifndef KERNEL_GRID_CONSTANT
+#if defined(__CUDA__) && defined(__clang__)
+#if __has_attribute(grid_constant)
+#define KERNEL_GRID_CONSTANT const __grid_constant__
+#else
+#define KERNEL_GRID_CONSTANT const
+#endif
+#elif defined(__CUDACC__) &&                                                   \
+    (__CUDACC_VER_MAJOR__ > 11 ||                                              \
+     (__CUDACC_VER_MAJOR__ == 11 && __CUDACC_VER_MINOR__ >= 7))
+#define KERNEL_GRID_CONSTANT const __grid_constant__
+#else
+// On HIP/AMDGPU, `const` alone allows the backend to read directly from
+// the kernarg constant buffer (addrspace 4) without a stack/scratch copy.
+#define KERNEL_GRID_CONSTANT const
+#endif
+#endif
+
 #ifndef PARAS_KERNEL_HD
 #if defined(__CUDA_ARCH__) || defined(__CUDACC__) || defined(__HIP__) ||       \
     defined(__HIPCC__)
