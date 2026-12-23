@@ -111,33 +111,29 @@ inline void free(void *ptr, const queue &) {
 inline event queue::memcpy(void *dest, const void *src, size_t numBytes) {
   if (dev_.is_gpu())
     return get_or_create_gpu_pool().memcpy(dest, src, numBytes);
-  event prev;
-  if (paras_ordered() && pending_->get_tail(prev))
-    prev.wait();
+  if (auto prev = pending_->ordered_tail(paras_ordered()))
+    prev->wait();
   std::memcpy(dest, src, numBytes);
   return event{};
 }
 inline event queue::memset(void *ptr, int value, size_t numBytes) {
   if (dev_.is_gpu())
     return get_or_create_gpu_pool().memset(ptr, value, numBytes);
-  event prev;
-  if (paras_ordered() && pending_->get_tail(prev))
-    prev.wait();
+  if (auto prev = pending_->ordered_tail(paras_ordered()))
+    prev->wait();
   std::memset(ptr, value, numBytes);
   return event{};
 }
 #else
 inline event queue::memcpy(void *dest, const void *src, size_t numBytes) {
-  event prev;
-  if (paras_ordered() && pending_->get_tail(prev))
-    prev.wait();
+  if (auto prev = pending_->ordered_tail(paras_ordered()))
+    prev->wait();
   std::memcpy(dest, src, numBytes);
   return event{};
 }
 inline event queue::memset(void *ptr, int value, size_t numBytes) {
-  event prev;
-  if (paras_ordered() && pending_->get_tail(prev))
-    prev.wait();
+  if (auto prev = pending_->ordered_tail(paras_ordered()))
+    prev->wait();
   std::memset(ptr, value, numBytes);
   return event{};
 }

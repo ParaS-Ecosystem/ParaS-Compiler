@@ -134,36 +134,27 @@ public:
   }
 
   template <typename CGF> event submit(CGF cgf) {
-    const std::uint64_t t_submit = event::paras_now_ns();
-    event e;
-    event prev;
+    const bool profiling = props_.has_profiling();
+    const std::uint64_t t_submit = profiling ? event::paras_now_ns() : 0;
     const bool ordered = paras_ordered();
-    const bool has_prev = ordered && pending_->get_tail(prev);
-    if (has_prev && prev.paras_state()->done.valid())
-      prev.paras_state()->done.wait();
-#if PARAS_GPU_BACKEND
-    if (dev_.is_gpu()) {
-      handler h(get_or_create_gpu_pool());
-      if (has_prev && !prev.paras_state()->done.valid())
-        h.depends_on(prev);
+    const auto prev = pending_->ordered_tail(ordered);
+    if (prev)
+      prev->paras_wait_host();
+    auto execute = [&](handler h) {
+      if (prev && !prev->paras_has_host_task())
+        h.depends_on(*prev);
       cgf(h);
-      e = h.paras_take_event();
-    } else
-#endif
-    {
+      return h.paras_take_event();
+    };
 #if PARAS_GPU_BACKEND
-      handler h;
+    event e = dev_.is_gpu() ? execute(handler(get_or_create_gpu_pool()))
+                            : execute(handler{});
 #else
-      handler h(get_or_create_host_pool());
+    event e = execute(handler(get_or_create_host_pool()));
 #endif
-      if (has_prev && !prev.paras_state()->done.valid())
-        h.depends_on(prev);
-      cgf(h);
-      e = h.paras_take_event();
-    }
-    if (ordered && (!dev_.is_gpu() || e.paras_state()->done.valid()))
+    if (ordered && (!dev_.is_gpu() || e.paras_has_host_task()))
       pending_->set_tail(e);
-    if (props_.template has_property<property::queue::enable_profiling>())
+    if (profiling)
       e.paras_start_profiling(t_submit);
     paras_attach_reporter(e);
     pending_->add(e);
