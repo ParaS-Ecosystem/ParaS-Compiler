@@ -244,15 +244,17 @@ inline void check_nd_launch(const kernel_info *ki, const range<D> &local,
 }
 
 template <typename KernelName, typename Func, int D>
-inline void note_and_check_nd_kernel(const device &dev, const range<D> &local) {
+inline void note_and_check_nd_kernel(const device &dev, const range<D> &local,
+                                     const bundle_impl *bundle = nullptr) {
 #if !PARAS_DEVICE_PASS
   const kernel_info *ki = note_kernel<KernelName, Func>();
   if (ki)
-    kernel_launch_check(ki, nullptr, dev);
+    kernel_launch_check(ki, bundle, dev);
   check_nd_launch(ki, local, dev);
 #else
   (void)dev;
   (void)local;
+  (void)bundle;
 #endif
 }
 

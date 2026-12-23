@@ -28,6 +28,7 @@
 #include <atomic>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <future>
 #include <exception>
 #include <chrono>
@@ -112,6 +113,11 @@ public:
     return e;
   }
   std::shared_ptr<detail::event_state> paras_state() const { return m_state; }
+  bool paras_has_host_task() const { return m_state->done.valid(); }
+  void paras_wait_host() const {
+    if (paras_has_host_task())
+      m_state->done.wait();
+  }
   bool paras_host_complete() const {
     return !m_state->done.valid() ||
            m_state->done.wait_for(std::chrono::seconds(0)) ==
@@ -159,8 +165,7 @@ public:
   }
 
   void wait() const {
-    if (m_state->done.valid())
-      m_state->done.wait();
+    paras_wait_host();
     detail::event_state &s = *m_state;
     if (s.gpu && s.gpu->wait_until != nullptr) {
       const unsigned long long seq = s.gpu_seq.load();
@@ -267,19 +272,18 @@ struct pending_events {
   std::vector<event> events;
 
   std::mutex tail_mtx;
-  event tail;
-  bool has_tail = false;
-  bool get_tail(event &out) {
+  std::optional<event> tail;
+  // Snapshot under the lock, then wait or enqueue outside it. An absent
+  // predecessor must not allocate a throwaway event_state.
+  std::optional<event> ordered_tail(bool ordered) {
+    if (!ordered)
+      return std::nullopt;
     std::lock_guard<std::mutex> l(tail_mtx);
-    if (!has_tail)
-      return false;
-    out = tail;
-    return true;
+    return tail;
   }
   void set_tail(const event &e) {
     std::lock_guard<std::mutex> l(tail_mtx);
     tail = e;
-    has_tail = true;
   }
   void add(const event &e) {
     if (e.paras_host_complete() && !e.paras_state()->error)
