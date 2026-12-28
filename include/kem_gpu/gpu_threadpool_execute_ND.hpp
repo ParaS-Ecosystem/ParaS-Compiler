@@ -33,7 +33,7 @@
 
 template <typename Func>
 __global__ void gpu_execute_2D_grid_kernel(std::size_t rows, std::size_t cols,
-                                           Func f) {
+                                           KERNEL_GRID_CONSTANT Func f) {
   const std::size_t rowStride =
       static_cast<std::size_t>(gridDim.y) * blockDim.y;
   const std::size_t colStride =
@@ -52,7 +52,8 @@ __global__ void gpu_execute_2D_grid_kernel(std::size_t rows, std::size_t cols,
 
 template <typename Func>
 __global__ void gpu_execute_3D_linear_kernel(std::size_t X, std::size_t Y,
-                                             std::size_t Z, Func f) {
+                                             std::size_t Z,
+                                             KERNEL_GRID_CONSTANT Func f) {
   const std::size_t total = X * Y * Z;
   const std::size_t stride = static_cast<std::size_t>(gridDim.x) * blockDim.x;
   for (std::size_t lin =

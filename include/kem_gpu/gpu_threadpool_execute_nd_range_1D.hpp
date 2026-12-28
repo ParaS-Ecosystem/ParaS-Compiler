@@ -38,7 +38,7 @@ __global__ void gpu_execute_nd_range_1D_kernel(std::size_t zeroLocalBytes,
                                                sycl::range<1> globalRange,
                                                sycl::range<1> localRange,
                                                sycl::range<1> groupRange,
-                                               Func f) {
+                                               KERNEL_GRID_CONSTANT Func f) {
   extern __shared__ unsigned char paras_dynamic_shared_memory[];
 
   (void)paras_dynamic_shared_memory;

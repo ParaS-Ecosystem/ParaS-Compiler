@@ -39,7 +39,8 @@ inline void check(cudaError_t err, const char *where) {
 } // namespace paras_cuda_detail
 
 template <typename Func>
-__global__ void gpu_execute_1D_kernel(std::size_t n, Func f) {
+__global__ void gpu_execute_1D_kernel(std::size_t n,
+                                      KERNEL_GRID_CONSTANT Func f) {
   const std::size_t stride = static_cast<std::size_t>(gridDim.x) * blockDim.x;
   for (std::size_t i =
            static_cast<std::size_t>(blockIdx.x) * blockDim.x + threadIdx.x;
