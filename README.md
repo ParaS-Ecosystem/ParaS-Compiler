@@ -1,6 +1,6 @@
 # ParaS Compiler
 
-ParaS (pronounced **paa-ruhs**) is an implementation of the **SYCL 2020** specification, developed to enable architecture and device agnostic unified programming model. It follows the principle of **"Code Once, Execute on All"**. The current release provides seamless execution on **CPU** and **GPU** platforms.
+ParaS (pronounced **paa-ruhs**) is an implementation of the **SYCL 2020** specification, developed to enable architecture and device agnostic unified programming model. It follows the principle of **"Code Once, Execute on All"**. The current release provides seamless execution on **CPU**, **NVIDIA GPU** and **AMD GPU** platforms.
 
 ---
 
@@ -17,7 +17,7 @@ ParaS (pronounced **paa-ruhs**) is an implementation of the **SYCL 2020** specif
 
 ## Introduction
 
-ParaS is designed to provide a portable SYCL programming environment that allows developers to write code once and execute it across different hardware architectures. The current version supports **CPUs** and **NVIDIA GPUs** execution, with future support planned for additional backends.
+ParaS is designed to provide a portable SYCL programming environment that allows developers to write code once and execute it across different hardware architectures. The current version supports execution on **CPUs**, **NVIDIA GPUs** and **AMD GPUs**, with future support planned for additional backends.
 
 ---
 
@@ -31,15 +31,21 @@ ParaS is designed to provide a portable SYCL programming environment that allows
 | Build System | CMake v3.28 or later |
 | Build Generator | Unix Makefiles or Ninja |
 
-### For GPU
+### For NVIDIA GPU
 | Software | Version |
 |----------|----------|
-| CUDA Drivers | v560.28.03 |
-| CUDA Runtime | v12.2.91 |
+| CUDA Driver | v560.28.03 or later (>= 560.28) |
+| CUDA Runtime | v12.2.91 or later (>= 12.2) |
+
+### For AMD GPU
+| Software | Version |
+|----------|----------|
+| AMDGPU Driver | v6.16.6 or later (>= 6.16) |
+| ROCm Runtime | v7.2.2 or later (>= 7.2) |
 
 > **Note**
 >
-> The current version of ParaS supports **CPUs** and **NVIDIA GPUs**.
+> The current version of ParaS supports **CPUs**, **NVIDIA GPUs** and **AMD GPUs**.
 
 ---
 
@@ -94,9 +100,18 @@ To compile a SYCL source file (for example, `sample1.cpp`):
 parascc -parasdevice cuda:sm_xy sample1.cpp <compiler_flags>
 ```
 
+### For AMD GPU compilation
+To compile a SYCL source file (for example, `sample1.cpp`):
+
+```bash
+parascc -parasdevice hip:gfxXYZ sample1.cpp <compiler_flags>
+```
+
 > **Note**
 >
 > `parascc` accepts all compiler flags supported by **Clang/LLVM v21.1.0**.
+>
+> Replace `xy` in `sm_xy` with the compute architecture of your NVIDIA GPU (for example, `sm_80`), and `XYZ` in `gfxXYZ` with the architecture of your AMD GPU (for example, `gfx90a`).
 
 ---
 
