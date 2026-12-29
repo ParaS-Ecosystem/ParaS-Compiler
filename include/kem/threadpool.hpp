@@ -231,14 +231,12 @@ public:
     return is_in_order() && !sycl::detail::tl_in_host_task;
   }
   void paras_order_wait() const {
-    sycl::event prev;
-    if (paras_ordered() && pending_->get_tail(prev))
-      prev.wait();
+    if (auto prev = pending_->ordered_tail(paras_ordered()))
+      prev->wait();
   }
   sycl::event paras_direct_event(std::uint64_t t0) const {
     sycl::event e;
-    if (props_
-            .template has_property<sycl::property::queue::enable_profiling>()) {
+    if (props_.has_profiling()) {
       e.paras_start_profiling(t0);
       e.paras_state()->prof_start.store(t0);
       e.paras_state()->prof_end.store(sycl::event::paras_now_ns());
@@ -248,17 +246,17 @@ public:
 
   template <typename CGF> sycl::event submit(CGF &&cgf) {
     std::lock_guard<std::mutex> lock(*submit_mutex_);
-    const std::uint64_t t_submit = sycl::event::paras_now_ns();
+    const bool profiling = props_.has_profiling();
+    const std::uint64_t t_submit = profiling ? sycl::event::paras_now_ns() : 0;
     sycl::handler cgh(*this);
-    sycl::event prev;
     const bool ordered = paras_ordered();
-    if (ordered && pending_->get_tail(prev))
-      cgh.depends_on(prev);
+    if (auto prev = pending_->ordered_tail(ordered))
+      cgh.depends_on(*prev);
     std::forward<CGF>(cgf)(cgh);
     sycl::event e = cgh.paras_take_event();
     if (ordered)
       pending_->set_tail(e);
-    if (props_.template has_property<sycl::property::queue::enable_profiling>())
+    if (profiling)
       e.paras_start_profiling(t_submit);
     pending_->add(e);
     return e;
@@ -486,6 +484,7 @@ public:
   }
 
 private:
+  friend class sycl::handler;
   sycl::context ctx_{};
   bool own_ctx_ = false;
   sycl::device dev_{};
@@ -515,7 +514,7 @@ void handler::parallel_for(range<dim> r, Func f) {
   paras_launch_kernel<KernelName, Func>();
   paras_check_range_kernel<Func>();
   wait_for_dependencies();
-  const auto prof = result_.paras_state();
+  const auto prof = paras_result().paras_state();
   prof->prof_start.store(sycl::event::paras_now_ns());
   if constexpr (dim == 1) {
     pool_->execute_1D(r, f);
@@ -533,7 +532,7 @@ template <typename KernelName, typename Func, int dim>
 void handler::parallel_for(const nd_range<dim> &r, Func f) {
   paras_launch_nd_kernel<KernelName, Func>(r);
   wait_for_dependencies();
-  const auto prof = result_.paras_state();
+  const auto prof = paras_result().paras_state();
   prof->prof_start.store(sycl::event::paras_now_ns());
   if constexpr (dim == 1) {
     pool_->execute_nd_range_1D(r, f);
@@ -588,6 +587,13 @@ template <> struct hash<threadpool> {
 #include "kem/usm_queue_impl.hpp"
 #include "kem/reduction_impl.hpp"
 #if !PARAS_GPU_BACKEND
+template <typename Check>
+inline void sycl::handler::paras_with_launch_device(Check check) const {
+  if (pool_)
+    check(pool_->dev_);
+  else
+    check(sycl::device{});
+}
 inline sycl::device sycl::handler::paras_reduction_device() const {
   return pool_ ? pool_->get_device() : sycl::device{};
 }

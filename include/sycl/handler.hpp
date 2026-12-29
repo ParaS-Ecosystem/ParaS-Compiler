@@ -25,6 +25,7 @@
 #include <functional>
 #include <limits>
 #include <memory>
+#include <optional>
 #include <thread>
 #include <future>
 #include <stdexcept>
@@ -113,8 +114,17 @@ template <typename AccT> inline void paras_update_host(const AccT &acc) {
 class handler {
   threadpool *pool_;
   cuda_threadpool *gpu_pool_;
+  // Launch validation only needs the pool's device during this call.
+  template <typename Check> void paras_with_launch_device(Check check) const;
   std::vector<event> deps_;
-  event result_;
+  // GPU commands and host tasks supply their own event. Only materialize
+  // a default result for operations that need it.
+  std::optional<event> result_;
+  event &paras_result() {
+    if (!result_)
+      result_.emplace();
+    return *result_;
+  }
 
 public:
   handler() : pool_(nullptr), gpu_pool_(nullptr), local_memory_bytes_(0) {}
@@ -186,8 +196,8 @@ public:
     std::vector<event> deps = deps_;
     const bool sync_gpu = gpu_pool_ != nullptr;
     result_ = event::paras_async(promise->get_future().share(), deps_);
-    auto state = result_.paras_state();
-    detail::all_host_tasks().add(result_);
+    auto state = result_->paras_state();
+    detail::all_host_tasks().add(*result_);
     std::thread([deps = std::move(deps), sync_gpu,
                  fn = std::decay_t<FunctorT>(
                      std::forward<FunctorT>(hostFunction)),
@@ -214,9 +224,11 @@ public:
   }
 
   event paras_take_event() {
-    if (result_.paras_host_complete() && !result_.paras_has_wait_list())
-      result_.set_dependencies(deps_);
-    return result_;
+    event &result = paras_result();
+    if (!deps_.empty() && result.paras_host_complete() &&
+        !result.paras_has_wait_list())
+      result.set_dependencies(deps_);
+    return result;
   }
 
   void paras_enqueue_dependencies();
@@ -268,10 +280,11 @@ public:
 #endif
   template <typename KernelName, typename Func, int D>
   void paras_launch_nd_kernel(const nd_range<D> &r) {
-    paras_launch_kernel<KernelName, Func>();
 #if !PARAS_DEVICE_PASS
-    detail::check_nd_launch(detail::note_kernel<KernelName, Func>(),
-                            r.get_local_range(), paras_reduction_device());
+    paras_with_launch_device([&](const device &dev) {
+      detail::note_and_check_nd_kernel<KernelName, Func>(
+          dev, r.get_local_range(), bundle_.get());
+    });
 #else
     (void)r;
 #endif
@@ -280,7 +293,9 @@ public:
 #if !PARAS_DEVICE_PASS
     const detail::kernel_info *ki = detail::note_kernel<KernelName, Func>();
     if (ki != nullptr)
-      detail::kernel_launch_check(ki, bundle_.get(), paras_reduction_device());
+      paras_with_launch_device([&](const device &dev) {
+        detail::kernel_launch_check(ki, bundle_.get(), dev);
+      });
 #endif
   }
   template <typename Func, int dim>

@@ -62,6 +62,12 @@ PARAS_HD_REGION_OPEN
 namespace paras_cuda_detail {
 
 inline const cudaDeviceProp &device_props(int device) {
+  // Map entries are immutable and never erased. Repeated submissions on
+  // one device can reuse the stable address without taking the map lock.
+  static thread_local int last_device = -1;
+  static thread_local const cudaDeviceProp *last_props = nullptr;
+  if (last_props && last_device == device)
+    return *last_props;
   static std::mutex mtx;
   static std::map<int, cudaDeviceProp> cache;
   std::lock_guard<std::mutex> lock(mtx);
@@ -75,7 +81,9 @@ inline const cudaDeviceProp &device_props(int device) {
     }
     it = cache.emplace(device, props).first;
   }
-  return it->second;
+  last_device = device;
+  last_props = &it->second;
+  return *last_props;
 }
 
 inline cudaError_t select_device(int device) noexcept {
@@ -466,34 +474,33 @@ public:
     return is_in_order() && !sycl::detail::tl_in_host_task;
   }
   void paras_order_wait() {
-    sycl::event prev;
-    if (paras_ordered() && pending_->get_tail(prev))
-      paras_enqueue_dependency(prev);
+    if (auto prev = pending_->ordered_tail(paras_ordered()))
+      paras_enqueue_dependency(*prev);
   }
   sycl::event paras_order_done(sycl::event e) {
-    if (props_.template has_property<sycl::property::queue::enable_profiling>())
+    if (props_.has_profiling())
       e.paras_start_profiling(sycl::event::paras_now_ns());
-    if (paras_ordered() && e.paras_state()->done.valid())
+    if (paras_ordered() && e.paras_has_host_task())
       pending_->set_tail(e);
     return e;
   }
 
   template <typename Func> sycl::event submit(Func cgf) {
-    sycl::event prev;
     const bool ordered = paras_ordered();
-    const bool has_prev = ordered && pending_->get_tail(prev);
-    if (has_prev && prev.paras_state()->done.valid())
-      prev.paras_state()->done.wait();
+    const auto prev = pending_->ordered_tail(ordered);
+    if (prev)
+      prev->paras_wait_host();
     std::lock_guard<std::mutex> lock(submit_mutex_);
-    const std::uint64_t t_submit = sycl::event::paras_now_ns();
+    const bool profiling = props_.has_profiling();
+    const std::uint64_t t_submit = profiling ? sycl::event::paras_now_ns() : 0;
     sycl::handler cgh(*this);
-    if (has_prev)
-      cgh.depends_on(prev);
+    if (prev)
+      cgh.depends_on(*prev);
     cgf(cgh);
     sycl::event e = cgh.paras_take_event();
-    if (ordered && e.paras_state()->done.valid())
+    if (ordered && e.paras_has_host_task())
       pending_->set_tail(e);
-    if (props_.template has_property<sycl::property::queue::enable_profiling>())
+    if (profiling)
       e.paras_start_profiling(t_submit);
     paras_attach_reporter(e);
     pending_->add(e);
@@ -629,7 +636,7 @@ public:
   sycl::event single_task(Func f) {
     sycl::detail::note_and_check_kernel<KernelName,
                                         sycl::detail::single_task_kernel<Func>>(
-        get_device());
+        dev_);
     paras_order_wait();
     gpu_execute_1D(sycl::range<1>(1),
                    sycl::detail::single_task_kernel<Func>{f});
@@ -648,7 +655,7 @@ public:
 
   template <typename KernelName = void, typename Func, int dim>
   sycl::event parallel_for(sycl::range<dim> r, Func f) {
-    sycl::detail::note_and_check_kernel<KernelName, Func>(get_device());
+    sycl::detail::note_and_check_kernel<KernelName, Func>(dev_);
     paras_order_wait();
     if constexpr (dim == 1) {
       gpu_execute_1D(r, f);
@@ -665,7 +672,7 @@ public:
   template <typename KernelName = void, typename Func, int dim>
   sycl::event parallel_for(const sycl::nd_range<dim> &r, Func f) {
     sycl::detail::note_and_check_nd_kernel<KernelName, Func>(
-        get_device(), r.get_local_range());
+        dev_, r.get_local_range());
     paras_order_wait();
     if constexpr (dim == 1) {
       gpu_execute_nd_range_1D(r, f);
@@ -850,6 +857,7 @@ public:
   ~cuda_threadpool() noexcept = default;
 
 private:
+  friend class sycl::handler;
   sycl::device dev_;
   sycl::context ctx_{};
   bool own_ctx_ = false;
@@ -1091,15 +1099,15 @@ sycl::interop_handle::get_native_queue<sycl::backend::hip>() const {
 } // namespace sycl
 
 template <typename Func> sycl::event cuda_threadpool::spawn_1D(Func f) {
-  return submit(f);
+  return submit(std::ref(f));
 }
 
 template <typename Func> sycl::event cuda_threadpool::spawn_1D_event(Func f) {
-  return spawn_1D(f);
+  return submit(std::ref(f));
 }
 
 template <typename Func> sycl::event cuda_threadpool::spawn_ND(Func f) {
-  return submit(f);
+  return submit(std::ref(f));
 }
 
 #include "kem_gpu/handler_impl.hpp"
@@ -1133,6 +1141,13 @@ template <> struct hash<cuda_threadpool> {
 
 #include "kem/usm_queue_impl.hpp"
 #include "kem/reduction_impl.hpp"
+template <typename Check>
+inline void sycl::handler::paras_with_launch_device(Check check) const {
+  if (gpu_pool_)
+    check(gpu_pool_->dev_);
+  else
+    check(sycl::device{});
+}
 inline sycl::device sycl::handler::paras_reduction_device() const {
   return gpu_pool_ ? gpu_pool_->get_device() : sycl::device{};
 }
