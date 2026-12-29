@@ -41,7 +41,7 @@ This roadmap builds from this current public baseline and proposes a staged path
 The roadmap follows five core principles:
 
 1. **Open and community-first:** Make the project easy to build, test, use and contribute to.
-2. **Standards-aligned:** Track SYCL 2020 compliance and future SYCL evolution in a transparent manner.
+2. **Standards-aligned:** Track SYCL 2020 feature coverage and future SYCL evolution in a transparent manner.
 3. **Device agnostic:** Support multiple CPU, GPU and accelerator backends through a unified programming model.
 4. **Performance portable:** Enable applications to achieve good performance across architectures without major code rewrites.
 5. **Ecosystem integrated:** Work closely with ParaS libraries, tools, frameworks and applications.
@@ -133,7 +133,7 @@ Expected outcome:
 Planned work:
 
 - Document supported SYCL 2020 features.
-- Add a SYCL feature-compliance matrix.
+- Add a SYCL feature-support matrix.
 - Stabilize support for:
   - Queues
   - Unified Shared Memory where applicable
@@ -146,7 +146,7 @@ Planned work:
 Expected outcome:
 
 - Users can clearly understand what is supported.
-- Developers can track conformance progress transparently.
+- Developers can track SYCL-CTS test progress transparently.
 
 ---
 
@@ -203,7 +203,7 @@ Planned work:
 - Improve CPU backend documentation.
 - Validate on x86 platforms.
 - Validate on ARM platforms.
-- Add CPU backend conformance tests.
+- Add CPU backend SYCL-CTS tests.
 - Add OpenMP/runtime optimization studies.
 - Add multi-core scaling examples.
 - Add performance baselines for representative kernels.
@@ -467,7 +467,7 @@ The project welcomes contributions in the following areas:
 - CPU backend optimization.
 - GPU backend development.
 - RISC-V platform validation.
-- Testing and conformance.
+- Testing.
 - Documentation and tutorials.
 - Packaging and containers.
 - Benchmarks and performance analysis.
