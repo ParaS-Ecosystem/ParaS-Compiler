@@ -38,11 +38,12 @@ __global__ void gpu_execute_1D_async_kernel(std::size_t n,
 template <typename Func> void cuda_threadpool::gpu_execute_1D_async(Func f) {
   ensure_stream();
   paras_cuda_detail::use_device(dev_.get_native_id(),
-                                "cudaSetDevice before async 1D kernel");
+                                "commonSetDevice before async 1D kernel");
 
-  (void)cudaGetLastError();
+  (void)commonGetLastError();
   gpu_execute_1D_async_kernel<<<1, 1, 0, stream>>>(1, f);
-  paras_cuda_detail::check(cudaGetLastError(), "async 1D kernel launch failed");
+  paras_cuda_detail::check(commonGetLastError(),
+                           "async 1D kernel launch failed");
   paras_command_enqueued("async 1D kernel execution failed");
 }
 

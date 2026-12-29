@@ -30,7 +30,7 @@ inline unsigned cuda_threadpool::gpu_get_num_threads() {
 
   unsigned int totalThreads = 0;
   try {
-    const cudaDeviceProp &prop = paras_cuda_detail::device_props(0);
+    const commonDeviceProp &prop = paras_cuda_detail::device_props(0);
     totalThreads = static_cast<unsigned int>(prop.maxThreadsPerMultiProcessor) *
                    static_cast<unsigned int>(prop.multiProcessorCount);
   } catch (...) {

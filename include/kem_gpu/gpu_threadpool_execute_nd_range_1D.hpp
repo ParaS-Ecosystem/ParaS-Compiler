@@ -83,9 +83,9 @@ void cuda_threadpool::gpu_execute_nd_range_1D(const sycl::nd_range<1> &r,
   }
 
   paras_cuda_detail::use_device(dev_.get_native_id(),
-                                "cudaSetDevice before 1D nd_range kernel");
+                                "commonSetDevice before 1D nd_range kernel");
 
-  const cudaDeviceProp &props =
+  const commonDeviceProp &props =
       paras_cuda_detail::device_props(dev_.get_native_id());
 
   if (localSize > static_cast<std::size_t>(props.maxThreadsPerBlock)) {
@@ -101,7 +101,7 @@ void cuda_threadpool::gpu_execute_nd_range_1D(const sycl::nd_range<1> &r,
 
   const sycl::range<1> launchedGroupRange(groups);
 
-  (void)cudaGetLastError();
+  (void)commonGetLastError();
 
   gpu_execute_nd_range_1D_kernel<<<static_cast<unsigned int>(groups),
                                    static_cast<unsigned int>(localSize),
@@ -109,7 +109,7 @@ void cuda_threadpool::gpu_execute_nd_range_1D(const sycl::nd_range<1> &r,
       paras_local_zero_bytes(sharedMemoryBytes), globalSize, globalRange,
       localRange, launchedGroupRange, f);
 
-  paras_cuda_detail::check(cudaGetLastError(),
+  paras_cuda_detail::check(commonGetLastError(),
                            "1D nd_range kernel launch failed");
 
   paras_command_enqueued("1D nd_range kernel execution failed");

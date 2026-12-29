@@ -77,7 +77,7 @@ void cuda_threadpool::gpu_execute_2D(const sycl::range<2> &r, Func f) {
   }
 
   paras_cuda_detail::use_device(dev_.get_native_id(),
-                                "cudaSetDevice before 2D kernel");
+                                "commonSetDevice before 2D kernel");
 
   const dim3 block(16, 16);
   const std::size_t gx = (cols + block.x - 1) / block.x;
@@ -86,9 +86,9 @@ void cuda_threadpool::gpu_execute_2D(const sycl::range<2> &r, Func f) {
   const dim3 grid(static_cast<unsigned int>(gx < maxGx ? gx : maxGx),
                   static_cast<unsigned int>(gy < maxGy ? gy : maxGy));
 
-  (void)cudaGetLastError();
+  (void)commonGetLastError();
   gpu_execute_2D_grid_kernel<<<grid, block, 0, stream>>>(rows, cols, f);
-  paras_cuda_detail::check(cudaGetLastError(), "2D kernel launch failed");
+  paras_cuda_detail::check(commonGetLastError(), "2D kernel launch failed");
   paras_command_enqueued("2D kernel execution failed");
 }
 
@@ -102,17 +102,17 @@ void cuda_threadpool::gpu_execute_3D(const sycl::range<3> &r, Func f) {
   }
 
   paras_cuda_detail::use_device(dev_.get_native_id(),
-                                "cudaSetDevice before 3D kernel");
+                                "commonSetDevice before 3D kernel");
 
   constexpr unsigned int threadsPerBlock = 256;
   const std::size_t wanted = (total + threadsPerBlock - 1) / threadsPerBlock;
   const unsigned int blocks =
       static_cast<unsigned int>(wanted < 65535u * 32u ? wanted : 65535u * 32u);
 
-  (void)cudaGetLastError();
+  (void)commonGetLastError();
   gpu_execute_3D_linear_kernel<<<blocks, threadsPerBlock, 0, stream>>>(X, Y, Z,
                                                                        f);
-  paras_cuda_detail::check(cudaGetLastError(), "3D kernel launch failed");
+  paras_cuda_detail::check(commonGetLastError(), "3D kernel launch failed");
   paras_command_enqueued("3D kernel execution failed");
 }
 

@@ -84,8 +84,8 @@ inline void check_offload_arch_cuda(int device_id) {
 #ifdef PARAS_OFFLOAD_ARCH
   if (arch_check_disabled())
     return;
-  cudaDeviceProp prop{};
-  if (cudaGetDeviceProperties(&prop, device_id) != cudaSuccess)
+  commonDeviceProp prop{};
+  if (commonGetDeviceProperties(&prop, device_id) != commonSuccess)
     return;
   const int dev = prop.major * 10 + prop.minor;
   const int built = sm_number(PARAS_OFFLOAD_ARCH);

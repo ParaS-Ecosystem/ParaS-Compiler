@@ -69,9 +69,9 @@ void cuda_threadpool::gpu_execute_nd_range_2D(const sycl::nd_range<2> &r,
   }
 
   paras_cuda_detail::use_device(dev_.get_native_id(),
-                                "cudaSetDevice before 2D nd_range kernel");
+                                "commonSetDevice before 2D nd_range kernel");
 
-  const cudaDeviceProp &props =
+  const commonDeviceProp &props =
       paras_cuda_detail::device_props(dev_.get_native_id());
   if (sharedMemoryBytes > static_cast<std::size_t>(props.sharedMemPerBlock)) {
     throw std::runtime_error(
@@ -92,12 +92,12 @@ void cuda_threadpool::gpu_execute_nd_range_2D(const sycl::nd_range<2> &r,
                   static_cast<unsigned int>(groups0));
   const sycl::range<2> launchedGroupRange(groups0, groups1);
 
-  (void)cudaGetLastError();
+  (void)commonGetLastError();
   gpu_execute_nd_range_2D_kernel<<<grid, block, sharedMemoryBytes, stream>>>(
       paras_local_zero_bytes(sharedMemoryBytes), global0, global1, globalRange,
       localRange, launchedGroupRange, f);
 
-  paras_cuda_detail::check(cudaGetLastError(),
+  paras_cuda_detail::check(commonGetLastError(),
                            "2D nd_range kernel launch failed");
   paras_command_enqueued("2D nd_range kernel execution failed");
 }

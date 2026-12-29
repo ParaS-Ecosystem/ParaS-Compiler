@@ -27,48 +27,48 @@
 
 #include <hip/hip_runtime.h>
 
-#define cudaError_t hipError_t
-#define cudaStream_t hipStream_t
-#define cudaEvent_t hipEvent_t
-#define cudaDeviceProp hipDeviceProp_t
-#define cudaPointerAttributes hipPointerAttribute_t
-#define cudaMemoryType hipMemoryType
-#define cudaSuccess hipSuccess
-#define cudaStreamNonBlocking hipStreamNonBlocking
-#define cudaEventDisableTiming hipEventDisableTiming
-#define cudaErrorNotReady hipErrorNotReady
-#define cudaMemcpyDefault hipMemcpyDefault
-#define cudaMemoryTypeHost hipMemoryTypeHost
-#define cudaMemoryTypeDevice hipMemoryTypeDevice
-#define cudaMemoryTypeManaged hipMemoryTypeManaged
-#define cudaGetErrorString hipGetErrorString
-#define cudaGetLastError hipGetLastError
-#define cudaSetDevice hipSetDevice
-#define cudaGetDevice hipGetDevice
-#define cudaGetDeviceProperties hipGetDeviceProperties
-#define cudaDeviceSynchronize hipDeviceSynchronize
-#define cudaStreamCreateWithFlags hipStreamCreateWithFlags
-#define cudaStreamSynchronize hipStreamSynchronize
-#define cudaStreamDestroy hipStreamDestroy
-#define cudaStreamQuery hipStreamQuery
-#define cudaStreamWaitEvent hipStreamWaitEvent
-#define cudaEventCreateWithFlags hipEventCreateWithFlags
-#define cudaEventRecord hipEventRecord
-#define cudaEventSynchronize hipEventSynchronize
-#define cudaEventQuery hipEventQuery
-#define cudaEventDestroy hipEventDestroy
-#define cudaMalloc hipMalloc
-#define cudaMallocManaged hipMallocManaged
-#define cudaMallocHost hipHostMalloc
-#define cudaFree hipFree
-#define cudaFreeHost hipHostFree
-#define cudaMemcpyAsync hipMemcpyAsync
-#define cudaMemcpy hipMemcpy
-#define cudaMemsetAsync hipMemsetAsync
-#define cudaMemcpyToSymbolAsync hipMemcpyToSymbolAsync
-#define cudaMemcpyHostToDevice hipMemcpyHostToDevice
+#define commonError_t hipError_t
+#define commonStream_t hipStream_t
+#define commonEvent_t hipEvent_t
+#define commonDeviceProp hipDeviceProp_t
+#define commonPointerAttributes hipPointerAttribute_t
+#define commonMemoryType hipMemoryType
+#define commonSuccess hipSuccess
+#define commonStreamNonBlocking hipStreamNonBlocking
+#define commonEventDisableTiming hipEventDisableTiming
+#define commonErrorNotReady hipErrorNotReady
+#define commonMemcpyDefault hipMemcpyDefault
+#define commonMemoryTypeHost hipMemoryTypeHost
+#define commonMemoryTypeDevice hipMemoryTypeDevice
+#define commonMemoryTypeManaged hipMemoryTypeManaged
+#define commonGetErrorString hipGetErrorString
+#define commonGetLastError hipGetLastError
+#define commonSetDevice hipSetDevice
+#define commonGetDevice hipGetDevice
+#define commonGetDeviceProperties hipGetDeviceProperties
+#define commonDeviceSynchronize hipDeviceSynchronize
+#define commonStreamCreateWithFlags hipStreamCreateWithFlags
+#define commonStreamSynchronize hipStreamSynchronize
+#define commonStreamDestroy hipStreamDestroy
+#define commonStreamQuery hipStreamQuery
+#define commonStreamWaitEvent hipStreamWaitEvent
+#define commonEventCreateWithFlags hipEventCreateWithFlags
+#define commonEventRecord hipEventRecord
+#define commonEventSynchronize hipEventSynchronize
+#define commonEventQuery hipEventQuery
+#define commonEventDestroy hipEventDestroy
+#define commonMalloc hipMalloc
+#define commonMallocManaged hipMallocManaged
+#define commonMallocHost hipHostMalloc
+#define commonFree hipFree
+#define commonFreeHost hipHostFree
+#define commonMemcpyAsync hipMemcpyAsync
+#define commonMemcpy hipMemcpy
+#define commonMemsetAsync hipMemsetAsync
+#define commonMemcpyToSymbolAsync hipMemcpyToSymbolAsync
+#define commonMemcpyHostToDevice hipMemcpyHostToDevice
 #define PARAS_GPU_SYMBOL(x) HIP_SYMBOL(x)
-#define cudaPointerGetAttributes hipPointerGetAttributes
+#define commonPointerGetAttributes hipPointerGetAttributes
 #ifndef CUDART_VERSION
 #define CUDART_VERSION 12000
 #endif
@@ -76,6 +76,51 @@
 #elif PARAS_CUDA_BACKEND
 #define PARAS_GPU_SYMBOL(x) x
 #include <cuda_runtime.h>
+#define commonError_t cudaError_t
+#define commonStream_t cudaStream_t
+#define commonEvent_t cudaEvent_t
+#define commonDeviceProp cudaDeviceProp
+#define commonPointerAttributes cudaPointerAttributes
+#define commonMemoryType cudaMemoryType
+#define commonSuccess cudaSuccess
+#define commonStreamNonBlocking cudaStreamNonBlocking
+#define commonEventDisableTiming cudaEventDisableTiming
+#define commonErrorNotReady cudaErrorNotReady
+#define commonMemcpyDefault cudaMemcpyDefault
+#define commonMemoryTypeHost cudaMemoryTypeHost
+#define commonMemoryTypeDevice cudaMemoryTypeDevice
+#define commonMemoryTypeManaged cudaMemoryTypeManaged
+#define commonGetErrorString cudaGetErrorString
+#define commonGetLastError cudaGetLastError
+#define commonSetDevice cudaSetDevice
+#define commonGetDevice cudaGetDevice
+#define commonGetDeviceProperties cudaGetDeviceProperties
+#define commonDeviceSynchronize cudaDeviceSynchronize
+#define commonStreamCreateWithFlags cudaStreamCreateWithFlags
+#define commonStreamSynchronize cudaStreamSynchronize
+#define commonStreamDestroy cudaStreamDestroy
+#define commonStreamQuery cudaStreamQuery
+#define commonStreamWaitEvent cudaStreamWaitEvent
+#define commonEventCreateWithFlags cudaEventCreateWithFlags
+#define commonEventRecord cudaEventRecord
+#define commonEventSynchronize cudaEventSynchronize
+#define commonEventQuery cudaEventQuery
+#define commonEventDestroy cudaEventDestroy
+#define commonMalloc cudaMalloc
+#define commonMallocManaged cudaMallocManaged
+#define commonMallocHost cudaMallocHost
+#define commonFree cudaFree
+#define commonFreeHost cudaFreeHost
+#define commonMemcpyAsync cudaMemcpyAsync
+#define commonMemcpy cudaMemcpy
+#define commonMemsetAsync cudaMemsetAsync
+#define commonMemcpyToSymbolAsync cudaMemcpyToSymbolAsync
+#define commonMemcpyHostToDevice cudaMemcpyHostToDevice
+#define PARAS_GPU_SYMBOL(x) x
+#define commonPointerGetAttributes cudaPointerGetAttributes
+#ifndef CUDART_VERSION
+#define CUDART_VERSION 12000
+#endif
 #endif
 
 #endif

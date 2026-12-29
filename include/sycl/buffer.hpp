@@ -135,10 +135,10 @@ inline bool buffer_mirror_wanted() {
       return e[0] == '1';
     }
     int dev = 0;
-    if (cudaGetDevice(&dev) != cudaSuccess)
+    if (commonGetDevice(&dev) != commonSuccess)
       return true;
-    cudaDeviceProp prop;
-    if (cudaGetDeviceProperties(&prop, dev) != cudaSuccess)
+    commonDeviceProp prop;
+    if (commonGetDeviceProperties(&prop, dev) != commonSuccess)
       return true;
 #if PARAS_HIP_BACKEND
     const bool separate = true;
@@ -165,7 +165,7 @@ struct buffer_mirror_graveyard {
   void release(std::size_t keep_bytes, std::size_t keep_count) {
     std::lock_guard<std::mutex> lock(m);
     while (!q.empty() && (bytes > keep_bytes || q.size() > keep_count)) {
-      cudaFree(q.front().first);
+      commonFree(q.front().first);
       bytes -= q.front().second;
       q.erase(q.begin());
     }
@@ -185,25 +185,25 @@ inline buffer_mirror_graveyard &buffer_mirror_dead() {
 }
 inline void *buffer_mirror_alloc(std::size_t bytes) {
   void *p = nullptr;
-  cudaError_t err = cudaMallocManaged(&p, bytes ? bytes : 1);
-  if (err != cudaSuccess) {
-    (void)cudaGetLastError();
+  commonError_t err = commonMallocManaged(&p, bytes ? bytes : 1);
+  if (err != commonSuccess) {
+    (void)commonGetLastError();
     buffer_mirror_dead().release(0, 0);
-    err = cudaMallocManaged(&p, bytes ? bytes : 1);
+    err = commonMallocManaged(&p, bytes ? bytes : 1);
   }
-  if (err != cudaSuccess)
+  if (err != commonSuccess)
     throw sycl::exception(
         make_error_code(errc::memory_allocation),
         std::string("buffer: cannot allocate managed memory (") +
-            std::to_string(bytes) + " bytes): " + cudaGetErrorString(err));
+            std::to_string(bytes) + " bytes): " + commonGetErrorString(err));
   return p;
 }
-inline void buffer_mirror_sync_device() { cudaDeviceSynchronize(); }
+inline void buffer_mirror_sync_device() { commonDeviceSynchronize(); }
 inline void buffer_host_access_sync() {
   if (!tl_in_host_task)
-    cudaDeviceSynchronize();
+    commonDeviceSynchronize();
 }
-inline void gpu_device_sync() { cudaDeviceSynchronize(); }
+inline void gpu_device_sync() { commonDeviceSynchronize(); }
 inline void buffer_mirror_copy(void *to, const void *from, std::size_t n) {
 #if PARAS_HIP_BACKEND
   static const bool runtime = [] {
@@ -211,9 +211,9 @@ inline void buffer_mirror_copy(void *to, const void *from, std::size_t n) {
     return e != nullptr && e[0] == '1';
   }();
   if (runtime && n != 0 &&
-      cudaMemcpy(to, from, n, cudaMemcpyDefault) == cudaSuccess)
+      commonMemcpy(to, from, n, commonMemcpyDefault) == commonSuccess)
     return;
-  (void)cudaGetLastError();
+  (void)commonGetLastError();
 #endif
   std::memcpy(to, from, n);
 }
@@ -232,7 +232,7 @@ inline buffer_mirror::~buffer_mirror() {
     return;
   buffer_mirror_unregister(this);
   wait_all_host_tasks();
-  cudaDeviceSynchronize();
+  commonDeviceSynchronize();
   if (write_back && dst)
     buffer_mirror_copy(dst, dev, bytes);
   buffer_mirror_dead().bury(dev, bytes);
