@@ -45,10 +45,10 @@ inline void spec_const_upload_all(void *stream) {
     return;
   const std::size_t bytes = offsetof(spec_const_blob, data) + staged.used;
   for (const void *table : spec_const_tables())
-    if (parasMemcpyToSymbolAsync(
-            table, &staged, bytes, 0, parasMemcpyHostToDevice,
-            static_cast<parasStream_t>(stream)) != parasSuccess)
-      (void)parasGetLastError();
+    if (commonMemcpyToSymbolAsync(
+            table, &staged, bytes, 0, commonMemcpyHostToDevice,
+            static_cast<commonStream_t>(stream)) != commonSuccess)
+      (void)commonGetLastError();
 }
 #endif
 
@@ -79,10 +79,10 @@ template <typename Kernel> inline void spec_const_upload(void *stream) {
     return;
   }
   const std::size_t bytes = offsetof(spec_const_blob, data) + staged.used;
-  if (parasMemcpyToSymbolAsync(PARAS_GPU_SYMBOL(paras_spec_const_table), &staged,
-                              bytes, 0, parasMemcpyHostToDevice,
-                              static_cast<parasStream_t>(stream)) ==
-      parasSuccess) {
+  if (commonMemcpyToSymbolAsync(PARAS_GPU_SYMBOL(paras_spec_const_table), &staged,
+                              bytes, 0, commonMemcpyHostToDevice,
+                              static_cast<commonStream_t>(stream)) ==
+      commonSuccess) {
     uploaded = gen;
     uploaded_on = stream;
   }

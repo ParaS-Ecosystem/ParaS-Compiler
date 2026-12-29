@@ -113,15 +113,15 @@ public:
 
     void *ptr = nullptr;
 
-    parasError_t err = parasMallocManaged(&ptr, bytes);
+    commonError_t err = commonMallocManaged(&ptr, bytes);
 
-    if (err != parasSuccess) {
-      std::cerr << "parasMallocManaged failed:"
-                << " bytes=" << bytes << ", error=" << parasGetErrorString(err)
+    if (err != commonSuccess) {
+      std::cerr << "commonMallocManaged failed:"
+                << " bytes=" << bytes << ", error=" << commonGetErrorString(err)
                 << ", code=" << static_cast<int>(err) << "\n";
 
-      throw std::runtime_error(std::string("parasMallocManaged failed: ") +
-                               parasGetErrorString(err));
+      throw std::runtime_error(std::string("commonMallocManaged failed: ") +
+                               commonGetErrorString(err));
     }
 
     return ptr;
@@ -156,11 +156,11 @@ public:
     }
 
 #if PARAS_GPU_BACKEND
-    parasError_t err = parasFree(ptr);
+    commonError_t err = commonFree(ptr);
 
-    if (err != parasSuccess) {
-      std::cerr << "parasFree for local memory failed: "
-                << parasGetErrorString(err) << "\n";
+    if (err != commonSuccess) {
+      std::cerr << "commonFree for local memory failed: "
+                << commonGetErrorString(err) << "\n";
     }
 #else
     std::free(ptr);

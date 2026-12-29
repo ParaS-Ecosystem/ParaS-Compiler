@@ -114,10 +114,10 @@ void cuda_threadpool::gpu_execute_nd_range_3D(const sycl::nd_range<3> &r,
   const std::size_t threadsPerBlock = localSize0 * localSize1 * localSize2;
 
   paras_cuda_detail::use_device(dev_.get_native_id(),
-                                "parasSetDevice before 3D nd_range kernel");
-  const parasDeviceProp &properties =
+                                "commonSetDevice before 3D nd_range kernel");
+  const commonDeviceProp &properties =
       paras_cuda_detail::device_props(dev_.get_native_id());
-  parasError_t err = parasSuccess;
+  commonError_t err = commonSuccess;
 
   if (sharedMemoryBytes >
       static_cast<std::size_t>(properties.sharedMemPerBlock)) {
@@ -158,16 +158,16 @@ void cuda_threadpool::gpu_execute_nd_range_3D(const sycl::nd_range<3> &r,
 
   const sycl::range<3> launchedGroupRange(groups0, groups1, groups2);
 
-  (void)parasGetLastError();
+  (void)commonGetLastError();
 
   gpu_execute_nd_range_3D_kernel<<<grid, block, sharedMemoryBytes, stream>>>(
       paras_local_zero_bytes(sharedMemoryBytes), globalSize0, globalSize1,
       globalSize2, globalRange, localRange, launchedGroupRange, f);
 
-  err = parasGetLastError();
-  if (err != parasSuccess) {
+  err = commonGetLastError();
+  if (err != commonSuccess) {
     throw std::runtime_error(std::string("3D kernel launch failed: ") +
-                             parasGetErrorString(err));
+                             commonGetErrorString(err));
   }
 
   paras_command_enqueued("3D kernel execution failed");

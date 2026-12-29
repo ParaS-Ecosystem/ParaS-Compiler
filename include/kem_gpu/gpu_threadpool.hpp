@@ -61,42 +61,42 @@ PARAS_HD_REGION_OPEN
 
 namespace paras_cuda_detail {
 
-inline const parasDeviceProp &device_props(int device) {
+inline const commonDeviceProp &device_props(int device) {
   static std::mutex mtx;
-  static std::map<int, parasDeviceProp> cache;
+  static std::map<int, commonDeviceProp> cache;
   std::lock_guard<std::mutex> lock(mtx);
   auto it = cache.find(device);
   if (it == cache.end()) {
-    parasDeviceProp props{};
-    const parasError_t err = parasGetDeviceProperties(&props, device);
-    if (err != parasSuccess) {
-      throw std::runtime_error(std::string("parasGetDeviceProperties: ") +
-                               parasGetErrorString(err));
+    commonDeviceProp props{};
+    const commonError_t err = commonGetDeviceProperties(&props, device);
+    if (err != commonSuccess) {
+      throw std::runtime_error(std::string("commonGetDeviceProperties: ") +
+                               commonGetErrorString(err));
     }
     it = cache.emplace(device, props).first;
   }
   return it->second;
 }
 
-inline parasError_t select_device(int device) noexcept {
+inline commonError_t select_device(int device) noexcept {
   static const bool always = [] {
     const char *e = std::getenv("PARAS_GPU_ALWAYS_SET_DEVICE");
     return e != nullptr && e[0] == '1';
   }();
   thread_local int current = -1;
   if (!always && current == device) {
-    return parasSuccess;
+    return commonSuccess;
   }
-  const parasError_t err = parasSetDevice(device);
-  current = (err == parasSuccess) ? device : -1;
+  const commonError_t err = commonSetDevice(device);
+  current = (err == commonSuccess) ? device : -1;
   return err;
 }
 
 inline void use_device(int device, const char *where) {
-  const parasError_t err = select_device(device);
-  if (err != parasSuccess) {
+  const commonError_t err = select_device(device);
+  if (err != commonSuccess) {
     throw std::runtime_error(std::string(where) + ": " +
-                             parasGetErrorString(err));
+                             commonGetErrorString(err));
   }
 }
 
@@ -108,10 +108,10 @@ inline bool sync_mode() {
   return on;
 }
 
-inline void throw_on_error(parasError_t err, const char *where) {
-  if (err != parasSuccess) {
+inline void throw_on_error(commonError_t err, const char *where) {
+  if (err != commonSuccess) {
     throw std::runtime_error(std::string(where) + ": " +
-                             parasGetErrorString(err));
+                             commonGetErrorString(err));
   }
 }
 
@@ -120,14 +120,14 @@ inline void state_wait_until(sycl::detail::queue_gpu_state &st,
   if (st.stream == nullptr) {
     return;
   }
-  use_device(st.native_device, "parasSetDevice before waiting for a queue");
+  use_device(st.native_device, "commonSetDevice before waiting for a queue");
   if (native != nullptr) {
-    throw_on_error(parasEventSynchronize(static_cast<parasEvent_t>(native)),
+    throw_on_error(commonEventSynchronize(static_cast<commonEvent_t>(native)),
                    "waiting for a command of a GPU queue");
     st.note_completed(seq);
   } else {
     const unsigned long long target = st.submitted.load();
-    throw_on_error(parasStreamSynchronize(static_cast<parasStream_t>(st.stream)),
+    throw_on_error(commonStreamSynchronize(static_cast<commonStream_t>(st.stream)),
                    "waiting for a GPU queue");
     st.note_completed(target);
   }
@@ -138,17 +138,17 @@ inline bool state_is_done(sycl::detail::queue_gpu_state &st,
   if (st.stream == nullptr) {
     return true;
   }
-  use_device(st.native_device, "parasSetDevice before querying a queue");
-  parasError_t err;
+  use_device(st.native_device, "commonSetDevice before querying a queue");
+  commonError_t err;
   unsigned long long target = seq;
   if (native != nullptr) {
-    err = parasEventQuery(static_cast<parasEvent_t>(native));
+    err = commonEventQuery(static_cast<commonEvent_t>(native));
   } else {
     target = st.submitted.load();
-    err = parasStreamQuery(static_cast<parasStream_t>(st.stream));
+    err = commonStreamQuery(static_cast<commonStream_t>(st.stream));
   }
-  if (err == parasErrorNotReady) {
-    (void)parasGetLastError();
+  if (err == commonErrorNotReady) {
+    (void)commonGetLastError();
     return false;
   }
   throw_on_error(err, "querying a GPU queue");
@@ -164,52 +164,52 @@ inline void state_release_event(sycl::detail::queue_gpu_state &st,
 
 inline void *state_record_event(sycl::detail::queue_gpu_state &st,
                                 unsigned long long &seq) {
-  use_device(st.native_device, "parasSetDevice before recording an event");
+  use_device(st.native_device, "commonSetDevice before recording an event");
   std::lock_guard<std::mutex> lock(st.mtx);
-  parasEvent_t ev = nullptr;
+  commonEvent_t ev = nullptr;
   if (!st.free_events.empty()) {
-    ev = static_cast<parasEvent_t>(st.free_events.back());
+    ev = static_cast<commonEvent_t>(st.free_events.back());
     st.free_events.pop_back();
   } else {
-    throw_on_error(parasEventCreateWithFlags(&ev, parasEventDisableTiming),
-                   "parasEventCreateWithFlags");
+    throw_on_error(commonEventCreateWithFlags(&ev, commonEventDisableTiming),
+                   "commonEventCreateWithFlags");
   }
-  const parasError_t err =
-      parasEventRecord(ev, static_cast<parasStream_t>(st.stream));
-  if (err != parasSuccess) {
+  const commonError_t err =
+      commonEventRecord(ev, static_cast<commonStream_t>(st.stream));
+  if (err != commonSuccess) {
     st.free_events.push_back(ev);
-    throw_on_error(err, "parasEventRecord");
+    throw_on_error(err, "commonEventRecord");
   }
   seq = st.submitted.fetch_add(1) + 1;
   return ev;
 }
 
 inline void state_destroy(sycl::detail::queue_gpu_state &st) noexcept {
-  parasStream_t s = static_cast<parasStream_t>(st.stream);
+  commonStream_t s = static_cast<commonStream_t>(st.stream);
   st.stream = nullptr;
 
   if (st.native_device >= 0) {
-    parasError_t setErr = select_device(st.native_device);
-    if (setErr != parasSuccess) {
-      std::cerr << "parasSetDevice before parasStreamDestroy failed: "
-                << parasGetErrorString(setErr) << '\n';
+    commonError_t setErr = select_device(st.native_device);
+    if (setErr != commonSuccess) {
+      std::cerr << "commonSetDevice before commonStreamDestroy failed: "
+                << commonGetErrorString(setErr) << '\n';
     }
   }
 
-  parasError_t syncErr = parasStreamSynchronize(s);
-  if (syncErr != parasSuccess) {
-    std::cerr << "parasStreamSynchronize before destroy failed: "
-              << parasGetErrorString(syncErr) << '\n';
+  commonError_t syncErr = commonStreamSynchronize(s);
+  if (syncErr != commonSuccess) {
+    std::cerr << "commonStreamSynchronize before destroy failed: "
+              << commonGetErrorString(syncErr) << '\n';
   }
 
   for (void *ev : st.free_events) {
-    (void)parasEventDestroy(static_cast<parasEvent_t>(ev));
+    (void)commonEventDestroy(static_cast<commonEvent_t>(ev));
   }
   st.free_events.clear();
 
-  parasError_t err = parasStreamDestroy(s);
-  if (err != parasSuccess) {
-    std::cerr << "parasStreamDestroy failed: " << parasGetErrorString(err)
+  commonError_t err = commonStreamDestroy(s);
+  if (err != commonSuccess) {
+    std::cerr << "commonStreamDestroy failed: " << commonGetErrorString(err)
               << '\n';
   }
 }
@@ -327,7 +327,7 @@ public:
                     : sycl::detail::paras_default_context(dev_.get_platform());
   }
 
-  parasStream_t stream = nullptr;
+  commonStream_t stream = nullptr;
 
   explicit cuda_threadpool(const sycl::property_list &props)
       : cuda_threadpool(sycl::default_selector_v, props) {}
@@ -519,7 +519,7 @@ public:
       paras_cuda_detail::state_wait_until(*st_, 0, nullptr);
     } catch (const std::runtime_error &e) {
       throw sycl::exception(
-          std::string("parasStreamSynchronize in queue::wait failed: ") +
+          std::string("commonStreamSynchronize in queue::wait failed: ") +
           e.what());
     }
   }
@@ -535,7 +535,7 @@ public:
   void paras_command_enqueued(const char *where) {
     const unsigned long long seq = st_->submitted.fetch_add(1) + 1;
     if (paras_cuda_detail::sync_mode()) {
-      paras_cuda_detail::throw_on_error(parasStreamSynchronize(stream), where);
+      paras_cuda_detail::throw_on_error(commonStreamSynchronize(stream), where);
       st_->note_completed(seq);
     }
   }
@@ -581,10 +581,10 @@ public:
       }
     }
     paras_cuda_detail::use_device(dev_.get_native_id(),
-                                  "parasSetDevice before parasStreamWaitEvent");
+                                  "commonSetDevice before commonStreamWaitEvent");
     paras_cuda_detail::throw_on_error(
-        parasStreamWaitEvent(stream, static_cast<parasEvent_t>(ev), 0),
-        "parasStreamWaitEvent");
+        commonStreamWaitEvent(stream, static_cast<commonEvent_t>(ev), 0),
+        "commonStreamWaitEvent");
   }
   void paras_enqueue_dependencies(const std::vector<sycl::event> &deps) {
     for (const auto &e : deps) {
@@ -794,17 +794,17 @@ public:
     paras_order_wait();
     ensure_stream();
     paras_cuda_detail::use_device(dev_.get_native_id(),
-                                  "parasSetDevice before memcpy");
+                                  "commonSetDevice before memcpy");
 
-    parasError_t err =
-        parasMemcpyAsync(dest, src, numBytes, parasMemcpyDefault, stream);
+    commonError_t err =
+        commonMemcpyAsync(dest, src, numBytes, commonMemcpyDefault, stream);
 
-    if (err != parasSuccess) {
-      throw std::runtime_error(std::string("parasMemcpyAsync failed: ") +
-                               parasGetErrorString(err));
+    if (err != commonSuccess) {
+      throw std::runtime_error(std::string("commonMemcpyAsync failed: ") +
+                               commonGetErrorString(err));
     }
 
-    paras_command_enqueued("parasStreamSynchronize after memcpy failed");
+    paras_command_enqueued("commonStreamSynchronize after memcpy failed");
     return paras_order_done(paras_last_command_event());
   }
 
@@ -812,18 +812,18 @@ public:
     paras_order_wait();
     ensure_stream();
     paras_cuda_detail::use_device(dev_.get_native_id(),
-                                  "parasSetDevice before copy");
+                                  "commonSetDevice before copy");
 
-    parasError_t err = parasMemcpyAsync(
+    commonError_t err = commonMemcpyAsync(
         static_cast<void *>(dest), static_cast<const void *>(src),
-        count * sizeof(T), parasMemcpyDefault, stream);
+        count * sizeof(T), commonMemcpyDefault, stream);
 
-    if (err != parasSuccess) {
-      throw sycl::exception(parasGetErrorString(err));
+    if (err != commonSuccess) {
+      throw sycl::exception(commonGetErrorString(err));
     }
 
     try {
-      paras_command_enqueued("parasStreamSynchronize after copy failed");
+      paras_command_enqueued("commonStreamSynchronize after copy failed");
     } catch (const std::runtime_error &e) {
       throw sycl::exception(e.what());
     }
@@ -834,16 +834,16 @@ public:
     paras_order_wait();
     ensure_stream();
     paras_cuda_detail::use_device(dev_.get_native_id(),
-                                  "parasSetDevice before memset");
+                                  "commonSetDevice before memset");
 
-    parasError_t err = parasMemsetAsync(ptr, value, numBytes, stream);
+    commonError_t err = commonMemsetAsync(ptr, value, numBytes, stream);
 
-    if (err != parasSuccess) {
-      throw std::runtime_error(std::string("parasMemsetAsync failed: ") +
-                               parasGetErrorString(err));
+    if (err != commonSuccess) {
+      throw std::runtime_error(std::string("commonMemsetAsync failed: ") +
+                               commonGetErrorString(err));
     }
 
-    paras_command_enqueued("parasStreamSynchronize after memset failed");
+    paras_command_enqueued("commonStreamSynchronize after memset failed");
     return paras_order_done(paras_last_command_event());
   }
 
@@ -878,11 +878,11 @@ private:
     if (st_->stream == nullptr) {
       init_cuda_for(dev_);
 
-      parasStream_t created = nullptr;
-      parasError_t err =
-          parasStreamCreateWithFlags(&created, parasStreamNonBlocking);
-      if (err != parasSuccess) {
-        throw sycl::exception(parasGetErrorString(err));
+      commonStream_t created = nullptr;
+      commonError_t err =
+          commonStreamCreateWithFlags(&created, commonStreamNonBlocking);
+      if (err != commonSuccess) {
+        throw sycl::exception(commonGetErrorString(err));
       }
       st_->stream = created;
       st_->native_device = dev_.get_native_id();
@@ -891,7 +891,7 @@ private:
       st_->is_done = &paras_cuda_detail::state_is_done;
       st_->release_event = &paras_cuda_detail::state_release_event;
     }
-    stream = static_cast<parasStream_t>(st_->stream);
+    stream = static_cast<commonStream_t>(st_->stream);
   }
 
   void ensure_stream() {
@@ -912,15 +912,15 @@ private:
 
   static void init_cuda_for(const sycl::device &d) {
     if (d.is_gpu()) {
-      parasError_t setErr = paras_cuda_detail::select_device(d.get_native_id());
-      if (setErr != parasSuccess) {
-        throw sycl::exception(parasGetErrorString(setErr));
+      commonError_t setErr = paras_cuda_detail::select_device(d.get_native_id());
+      if (setErr != commonSuccess) {
+        throw sycl::exception(commonGetErrorString(setErr));
       }
     }
 
-    parasError_t err = parasFree(nullptr);
-    if (err != parasSuccess) {
-      throw sycl::exception(parasGetErrorString(err));
+    commonError_t err = commonFree(nullptr);
+    if (err != commonSuccess) {
+      throw sycl::exception(commonGetErrorString(err));
     }
   }
 };
@@ -1005,40 +1005,40 @@ inline void freeCudaUsmPointer(void *ptr) {
     return;
   }
 
-  parasError_t syncErr = parasDeviceSynchronize();
-  if (syncErr != parasSuccess) {
+  commonError_t syncErr = commonDeviceSynchronize();
+  if (syncErr != commonSuccess) {
     throw std::runtime_error(
         std::string("CUDA synchronization before SYCL USM free failed: ") +
-        parasGetErrorString(syncErr));
+        commonGetErrorString(syncErr));
   }
 
-  parasPointerAttributes attributes{};
-  parasError_t err = parasPointerGetAttributes(&attributes, ptr);
+  commonPointerAttributes attributes{};
+  commonError_t err = commonPointerGetAttributes(&attributes, ptr);
 
-  if (err != parasSuccess) {
-    (void)parasGetLastError();
+  if (err != commonSuccess) {
+    (void)commonGetLastError();
     std::free(ptr);
     return;
   }
 
 #if CUDART_VERSION >= 10000
-  const parasMemoryType memoryType = attributes.type;
+  const commonMemoryType memoryType = attributes.type;
 #else
-  const parasMemoryType memoryType = attributes.memoryType;
+  const commonMemoryType memoryType = attributes.memoryType;
 #endif
 
-  if (memoryType == parasMemoryTypeHost) {
-    err = parasFreeHost(ptr);
-  } else if (memoryType == parasMemoryTypeDevice ||
-             memoryType == parasMemoryTypeManaged) {
-    err = parasFree(ptr);
+  if (memoryType == commonMemoryTypeHost) {
+    err = commonFreeHost(ptr);
+  } else if (memoryType == commonMemoryTypeDevice ||
+             memoryType == commonMemoryTypeManaged) {
+    err = commonFree(ptr);
   } else {
     throw std::runtime_error("Unsupported CUDA pointer type in sycl::free");
   }
 
-  if (err != parasSuccess) {
+  if (err != commonSuccess) {
     throw std::runtime_error(std::string("SYCL USM deallocation failed: ") +
-                             parasGetErrorString(err));
+                             commonGetErrorString(err));
   }
 }
 

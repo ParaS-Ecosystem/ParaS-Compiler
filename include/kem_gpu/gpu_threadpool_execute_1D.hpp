@@ -30,10 +30,10 @@
 #include <string>
 
 namespace paras_cuda_detail {
-inline void check(parasError_t err, const char *where) {
-  if (err != parasSuccess) {
+inline void check(commonError_t err, const char *where) {
+  if (err != commonSuccess) {
     throw std::runtime_error(std::string(where) + ": " +
-                             parasGetErrorString(err));
+                             commonGetErrorString(err));
   }
 }
 } // namespace paras_cuda_detail
@@ -58,7 +58,7 @@ void cuda_threadpool::gpu_execute_1D(const sycl::range<1> &r, Func f) {
   }
 
   paras_cuda_detail::use_device(dev_.get_native_id(),
-                                "parasSetDevice before 1D kernel");
+                                "commonSetDevice before 1D kernel");
 
   constexpr unsigned int threadsPerBlock = 256;
   constexpr std::size_t maxBlocks = std::size_t(1) << 22;
@@ -66,9 +66,9 @@ void cuda_threadpool::gpu_execute_1D(const sycl::range<1> &r, Func f) {
   const unsigned int blocks =
       static_cast<unsigned int>(wanted < maxBlocks ? wanted : maxBlocks);
 
-  (void)parasGetLastError();
+  (void)commonGetLastError();
   gpu_execute_1D_kernel<<<blocks, threadsPerBlock, 0, stream>>>(n, f);
-  paras_cuda_detail::check(parasGetLastError(), "1D kernel launch failed");
+  paras_cuda_detail::check(commonGetLastError(), "1D kernel launch failed");
   paras_command_enqueued("1D kernel execution failed");
 }
 
