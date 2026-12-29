@@ -79,9 +79,9 @@ template <typename Kernel> inline void spec_const_upload(void *stream) {
     return;
   }
   const std::size_t bytes = offsetof(spec_const_blob, data) + staged.used;
-  if (commonMemcpyToSymbolAsync(PARAS_GPU_SYMBOL(paras_spec_const_table), &staged,
-                              bytes, 0, commonMemcpyHostToDevice,
-                              static_cast<commonStream_t>(stream)) ==
+  if (commonMemcpyToSymbolAsync(PARAS_GPU_SYMBOL(paras_spec_const_table),
+                                &staged, bytes, 0, commonMemcpyHostToDevice,
+                                static_cast<commonStream_t>(stream)) ==
       commonSuccess) {
     uploaded = gen;
     uploaded_on = stream;

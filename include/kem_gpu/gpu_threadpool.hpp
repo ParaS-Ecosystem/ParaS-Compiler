@@ -127,8 +127,9 @@ inline void state_wait_until(sycl::detail::queue_gpu_state &st,
     st.note_completed(seq);
   } else {
     const unsigned long long target = st.submitted.load();
-    throw_on_error(commonStreamSynchronize(static_cast<commonStream_t>(st.stream)),
-                   "waiting for a GPU queue");
+    throw_on_error(
+        commonStreamSynchronize(static_cast<commonStream_t>(st.stream)),
+        "waiting for a GPU queue");
     st.note_completed(target);
   }
 }
@@ -580,8 +581,8 @@ public:
         ev = expected;
       }
     }
-    paras_cuda_detail::use_device(dev_.get_native_id(),
-                                  "commonSetDevice before commonStreamWaitEvent");
+    paras_cuda_detail::use_device(
+        dev_.get_native_id(), "commonSetDevice before commonStreamWaitEvent");
     paras_cuda_detail::throw_on_error(
         commonStreamWaitEvent(stream, static_cast<commonEvent_t>(ev), 0),
         "commonStreamWaitEvent");
@@ -912,7 +913,8 @@ private:
 
   static void init_cuda_for(const sycl::device &d) {
     if (d.is_gpu()) {
-      commonError_t setErr = paras_cuda_detail::select_device(d.get_native_id());
+      commonError_t setErr =
+          paras_cuda_detail::select_device(d.get_native_id());
       if (setErr != commonSuccess) {
         throw sycl::exception(commonGetErrorString(setErr));
       }
