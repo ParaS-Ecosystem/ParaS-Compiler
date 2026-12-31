@@ -1,0 +1,45 @@
+#!/bin/bash
+# parascc for Kokkos' SYCL backend (LAMMPS KOKKOS package).
+# Kokkos passes DPC++ (icpx) options: -fsycl, -fsycl-*, -fno-sycl-*,
+# -Xsycl-target-backend <arg>. parascc compiles SYCL without them, so they
+# are dropped. So is the language option `-x c++` CMake puts before the
+# source: it came after parascc's own `-x cuda` / `-x hip`, so a GPU build
+# compiled the source as plain C++ (gpu_threadpool.hpp: "unknown type name
+# cudaError_t", "--offload-arch unused"). On the CPU backend every compile also gets
+# sycl/paras_kokkos_compat.hpp first (see that header).
+# Device: PARAS_KK_DEVICE, e.g. cuda:sm_70 or hip:gfx942 (empty: CPU).
+# Extra parascc options: PARAS_KK_EXTRA.
+PARASCC=${PARASCC:-$(command -v parascc)}
+[ -n "$PARASCC" ] || { echo "parascc-kokkos: parascc not in PATH" >&2; exit 2; }
+PREFIX=$(cd "$(dirname "$(readlink -f "$PARASCC")")/.." && pwd)
+args=(); skip=0; skip_lang=0; skip_isys=0; compile=0
+for a in "$@"; do
+  if [ $skip = 1 ]; then skip=0; continue; fi
+    if [ "$skip_isys" = 1 ]; then
+    skip_isys=0
+    case "$a" in /usr/*) args+=(-isystem "$a") ;; *) args+=("-I$a") ;; esac
+    continue
+  fi
+  if [ "$skip_lang" = 1 ]; then
+    skip_lang=0
+    case "$a" in c++|c) continue ;; *) args+=(-x "$a"); continue ;; esac
+  fi
+  case "$a" in
+    -fsycl|-fsycl-*|-fno-sycl-*) ;;
+    -Xsycl-target-backend) skip=1 ;;
+    -Xsycl-target-backend=*) ;;
+    -x) skip_lang=1 ;;
+    -isystem) skip_isys=1 ;;
+    -isystem/usr/*) args+=("$a") ;;
+    -isystem*) args+=("-I${a#-isystem}") ;;
+    -xc++|-xc) ;;
+    -c) compile=1; args+=("$a") ;;
+    *) args+=("$a") ;;
+  esac
+done
+pre=()
+[ -n "$PARAS_KK_DEVICE" ] && pre+=(-parasdevice "$PARAS_KK_DEVICE")
+[ $compile = 1 ] && [ -z "$PARAS_KK_DEVICE" ] &&
+  pre+=(-include "$PREFIX/include/sycl/paras_kokkos_compat.hpp")
+export PARAS_NO_QUEUE_REWRITE=${PARAS_NO_QUEUE_REWRITE:-1}
+exec "$PARASCC" $PARAS_KK_EXTRA "${pre[@]}" "${args[@]}"

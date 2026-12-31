@@ -58,6 +58,14 @@ void execute_nd_range(const sycl::nd_range<D> &r, Func &f) {
 
   run_work_groups(num_groups, local_size,
                   [&](std::size_t group_lin, std::size_t local_lin) {
+                    host_nd_info &nd = tl_nd_info;
+                    nd.dims = D;
+                    for (int d = 0; d < D; ++d) {
+                      nd.global[d] = GR[d];
+                      nd.local[d] = LR[d];
+                      nd.groups[d] = GRR[d];
+                    }
+                    nd.group_linear = group_lin;
                     const sycl::id<D> grp = delinearize<D>(group_lin, GRR);
                     const sycl::id<D> lid = delinearize<D>(local_lin, LR);
                     sycl::id<D> gid;

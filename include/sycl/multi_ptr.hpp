@@ -231,6 +231,10 @@ private:
 template <access::address_space Space, access::decorated IsDecorated>
 class multi_ptr<void, Space, IsDecorated> {
 public:
+  template <typename ElementType, access::decorated D2>
+  PARAS_KERNEL_HD explicit
+  operator multi_ptr<ElementType, Space, D2>() const noexcept;
+
   using value_type = void;
   using element_type = void;
   using pointer = void *;
@@ -295,6 +299,10 @@ private:
 template <access::address_space Space, access::decorated IsDecorated>
 class multi_ptr<const void, Space, IsDecorated> {
 public:
+  template <typename ElementType, access::decorated D2>
+  PARAS_KERNEL_HD explicit
+  operator multi_ptr<const ElementType, Space, D2>() const noexcept;
+
   using value_type = const void;
   using element_type = const void;
   using pointer = const void *;
@@ -354,6 +362,20 @@ public:
 private:
   pointer ptr_;
 };
+
+template <access::address_space Space, access::decorated IsDecorated>
+template <typename ElementType, access::decorated D2>
+PARAS_KERNEL_HD multi_ptr<void, Space, IsDecorated>::operator multi_ptr<
+    ElementType, Space, D2>() const noexcept {
+  return multi_ptr<ElementType, Space, D2>(static_cast<ElementType *>(ptr_));
+}
+template <access::address_space Space, access::decorated IsDecorated>
+template <typename ElementType, access::decorated D2>
+PARAS_KERNEL_HD multi_ptr<const void, Space, IsDecorated>::operator multi_ptr<
+    const ElementType, Space, D2>() const noexcept {
+  return multi_ptr<const ElementType, Space, D2>(
+      static_cast<const ElementType *>(ptr_));
+}
 
 template <typename ElementType, access::address_space Space,
           access::decorated IsDecorated = access::decorated::legacy>

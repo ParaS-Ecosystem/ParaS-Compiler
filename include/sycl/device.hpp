@@ -300,6 +300,9 @@ struct parent_device {
 struct partition_max_sub_devices {
   using return_type = std::uint32_t;
 };
+struct reference_count {
+  using return_type = std::uint32_t;
+};
 struct partition_type_property {
   using return_type = sycl::info::partition_property;
 };
@@ -1028,6 +1031,11 @@ template <> inline auto device::get_info<info::device::parent_device>() const {
 template <>
 inline auto device::get_info<info::device::partition_max_sub_devices>() const {
   return partition_max_sub_devices_;
+}
+
+template <>
+inline auto device::get_info<info::device::reference_count>() const {
+  return std::uint32_t(1);
 }
 
 template <>

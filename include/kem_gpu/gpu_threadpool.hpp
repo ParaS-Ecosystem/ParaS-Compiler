@@ -603,6 +603,16 @@ public:
     const_cast<cuda_threadpool *>(this)->wait_and_throw();
   }
 
+  struct paras_barrier_kernel {
+    PARAS_KERNEL_HD void operator()() const {}
+  };
+  sycl::event ext_oneapi_submit_barrier() {
+    return single_task(paras_barrier_kernel{});
+  }
+  sycl::event ext_oneapi_submit_barrier(const std::vector<sycl::event> &deps) {
+    return single_task(deps, paras_barrier_kernel{});
+  }
+
   template <typename Func> void gpu_execute_1D(const sycl::range<1> &r, Func f);
 
   template <typename Func> void gpu_execute_1D_async(Func f);

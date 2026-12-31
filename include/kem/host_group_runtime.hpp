@@ -145,6 +145,14 @@ inline thread_local unsigned char *tl_local_mem = nullptr;
 inline thread_local unsigned char *tl_group_scratch = nullptr;
 inline thread_local std::size_t tl_local_linear_id = 0;
 
+struct host_nd_info {
+  int dims = 0;
+  std::size_t global[3] = {1, 1, 1}, local[3] = {1, 1, 1},
+              groups[3] = {1, 1, 1};
+  std::size_t group_linear = 0;
+};
+inline thread_local host_nd_info tl_nd_info;
+
 #if PARAS_HOST_FIBERS
 inline void fiber_team::yield() {
   if (direct)

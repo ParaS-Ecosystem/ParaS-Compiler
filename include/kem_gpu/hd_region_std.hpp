@@ -55,6 +55,7 @@
 #include <utility>
 #include <vector>
 #include <unistd.h>
+#include <cassert>
 #if defined(__HIP__)
 #include <hip/hip_runtime.h>
 namespace std {

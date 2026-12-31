@@ -23,8 +23,30 @@
 
 namespace sycl {
 
-enum class backend { cuda, host, hip };
+enum class backend {
+  cuda,
+  host,
+  hip,
 
+  ext_oneapi_cuda = cuda,
+  ext_oneapi_hip = hip,
+  ext_oneapi_level_zero
+};
+
+template <typename Stream>
+inline auto operator<<(Stream &os, backend b) -> decltype(os << "") {
+  switch (b) {
+  case backend::cuda:
+    return os << "ext_oneapi_cuda";
+  case backend::hip:
+    return os << "ext_oneapi_hip";
+  case backend::host:
+    return os << "host";
+  case backend::ext_oneapi_level_zero:
+    return os << "ext_oneapi_level_zero";
+  }
+  return os << "unknown";
+}
 }
 
 #endif
