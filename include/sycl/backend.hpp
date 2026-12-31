@@ -47,6 +47,6 @@ inline auto operator<<(Stream &os, backend b) -> decltype(os << "") {
   }
   return os << "unknown";
 }
-}
+} // namespace sycl
 
 #endif

@@ -62,7 +62,8 @@ void cuda_threadpool::gpu_execute_1D(const sycl::range<1> &r, Func f) {
 
   unsigned int threadsPerBlock = 256;
 #if PARAS_HIP_BACKEND
-  const auto &blockProps = paras_cuda_detail::device_props(dev_.get_native_id());
+  const auto &blockProps =
+      paras_cuda_detail::device_props(dev_.get_native_id());
   if (blockProps.multiProcessorCount > 0) {
     const std::size_t perUnit =
         n / static_cast<std::size_t>(blockProps.multiProcessorCount);
