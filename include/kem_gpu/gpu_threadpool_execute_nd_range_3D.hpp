@@ -79,6 +79,40 @@ __global__ void gpu_execute_nd_range_3D_kernel(
 }
 
 template <typename Func>
+__global__ void gpu_execute_nd_range_3D_flat_kernel(std::size_t zeroLocalBytes,
+                                                    sycl::range<3> globalRange,
+                                                    sycl::range<3> localRange,
+                                                    sycl::range<3> groupRange,
+                                                    Func f) {
+  extern __shared__ unsigned char paras_dynamic_shared_memory[];
+  (void)paras_dynamic_shared_memory;
+  paras_zero_local_memory(zeroLocalBytes);
+
+  const std::size_t linear = static_cast<std::size_t>(blockIdx.x);
+  const std::size_t group2 = linear % groupRange[2];
+  const std::size_t group1 = (linear / groupRange[2]) % groupRange[1];
+  const std::size_t group0 = linear / (groupRange[2] * groupRange[1]);
+
+  const sycl::id<3> localId(static_cast<std::size_t>(threadIdx.z),
+                            static_cast<std::size_t>(threadIdx.y),
+                            static_cast<std::size_t>(threadIdx.x));
+  const sycl::id<3> groupId(group0, group1, group2);
+  const sycl::id<3> globalId(group0 * localRange[0] + localId[0],
+                             group1 * localRange[1] + localId[1],
+                             group2 * localRange[2] + localId[2]);
+
+  if (globalId[0] >= globalRange[0] || globalId[1] >= globalRange[1] ||
+      globalId[2] >= globalRange[2]) {
+    return;
+  }
+
+  sycl::nd_item<3> item(globalId, localId, groupId, globalRange, localRange,
+                        groupRange);
+
+  sycl::detail::invoke_with_kh(f, item);
+}
+
+template <typename Func>
 void cuda_threadpool::gpu_execute_nd_range_3D(const sycl::nd_range<3> &r,
                                               Func f,
                                               std::size_t sharedMemoryBytes) {
@@ -141,11 +175,27 @@ void cuda_threadpool::gpu_execute_nd_range_3D(const sycl::nd_range<3> &r,
   const std::size_t groups1 = (globalSize1 + localSize1 - 1) / localSize1;
   const std::size_t groups2 = (globalSize2 + localSize2 - 1) / localSize2;
 
-  if (groups2 > static_cast<std::size_t>(properties.maxGridSize[0]) ||
+  // if (groups2 > static_cast<std::size_t>(properties.maxGridSize[0]) ||
+  //     groups1 > static_cast<std::size_t>(properties.maxGridSize[1]) ||
+  //     groups0 > static_cast<std::size_t>(properties.maxGridSize[2])) {
+  //   throw std::runtime_error(
+  //       "3D group range exceeds a CUDA grid-dimension limit");
+  // }
+  const std::size_t maxGroupsX =
+      static_cast<std::size_t>(properties.maxGridSize[0]);
+  const bool flatten =
+      groups2 > maxGroupsX ||
       groups1 > static_cast<std::size_t>(properties.maxGridSize[1]) ||
-      groups0 > static_cast<std::size_t>(properties.maxGridSize[2])) {
-    throw std::runtime_error(
-        "3D group range exceeds a CUDA grid-dimension limit");
+      groups0 > static_cast<std::size_t>(properties.maxGridSize[2]);
+
+  if (flatten) {
+    const std::size_t max32 = std::numeric_limits<unsigned int>::max();
+    const std::size_t maxFlat =
+        maxGroupsX < max32 / localSize2 ? maxGroupsX : max32 / localSize2;
+    if (groups0 > maxFlat / groups1 || groups0 * groups1 > maxFlat / groups2) {
+      throw std::runtime_error(
+          "3D group range exceeds the GPU grid limit (total work-groups)");
+    }
   }
 
   const dim3 block(static_cast<unsigned int>(localSize2),
@@ -160,9 +210,20 @@ void cuda_threadpool::gpu_execute_nd_range_3D(const sycl::nd_range<3> &r,
 
   (void)cudaGetLastError();
 
-  gpu_execute_nd_range_3D_kernel<<<grid, block, sharedMemoryBytes, stream>>>(
-      paras_local_zero_bytes(sharedMemoryBytes), globalSize0, globalSize1,
-      globalSize2, globalRange, localRange, launchedGroupRange, f);
+  // gpu_execute_nd_range_3D_kernel<<<grid, block, sharedMemoryBytes, stream>>>(
+  //     paras_local_zero_bytes(sharedMemoryBytes), globalSize0, globalSize1,
+  //     globalSize2, globalRange, localRange, launchedGroupRange, f);
+  if (flatten) {
+    const dim3 flatGrid(static_cast<unsigned int>(groups0 * groups1 * groups2));
+    gpu_execute_nd_range_3D_flat_kernel<<<flatGrid, block, sharedMemoryBytes,
+                                          stream>>>(
+        paras_local_zero_bytes(sharedMemoryBytes), globalRange, localRange,
+        launchedGroupRange, f);
+  } else {
+    gpu_execute_nd_range_3D_kernel<<<grid, block, sharedMemoryBytes, stream>>>(
+        paras_local_zero_bytes(sharedMemoryBytes), globalSize0, globalSize1,
+        globalSize2, globalRange, localRange, launchedGroupRange, f);
+  }
 
   err = cudaGetLastError();
   if (err != cudaSuccess) {
