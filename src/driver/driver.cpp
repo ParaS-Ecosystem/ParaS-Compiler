@@ -605,6 +605,10 @@ std::vector<std::vector<std::string>> parseCommandLineArgs(int argc,
 
     if (bkend_target[0] == "cuda" || bkend_target[0] == "hip")
       row0.push_back("--cuda-host-only");
+
+    if ((bkend_target[0] == "cuda" || bkend_target[0] == "hip") &&
+        !std::getenv("PARAS_ANALYSIS_HOST_VIEW"))
+      row0.push_back("-D__SYCL_DEVICE_ONLY__=1");
   }
 
   if (!llvmResDirFound) {

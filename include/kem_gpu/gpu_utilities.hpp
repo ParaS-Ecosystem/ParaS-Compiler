@@ -122,6 +122,13 @@ inline std::size_t paras_local_zero_bytes(std::size_t sharedMemoryBytes) {
 #endif
 #endif
 
+#if defined(__AMDGCN__) &&                                                     \
+    (!defined(__HIP__) || defined(__HIP_DEVICE_COMPILE__))
+#define PARAS_AMDGCN_DEVICE 1
+#else
+#define PARAS_AMDGCN_DEVICE 0
+#endif
+
 #ifndef PARAS_AMDGCN_WAVE_SIZE
 #if defined(__clang__)
 #pragma clang diagnostic push
@@ -137,7 +144,7 @@ inline std::size_t paras_local_zero_bytes(std::size_t sharedMemoryBytes) {
 #define PARAS_AMDGCN_WAVE_SIZE 64
 #elif defined(__GFX9__)
 #define PARAS_AMDGCN_WAVE_SIZE 64
-#elif defined(__AMDGCN__)
+#elif PARAS_AMDGCN_DEVICE
 #define PARAS_AMDGCN_WAVE_SIZE 32
 #else
 #define PARAS_AMDGCN_WAVE_SIZE 0
@@ -169,7 +176,7 @@ PARAS_KERNEL_HD
 inline bool paras_any_sync(std::uint64_t mask, bool pred) {
 #if defined(__CUDA_ARCH__)
   return __any_sync(static_cast<unsigned>(mask), pred);
-#elif defined(__AMDGCN__)
+#elif PARAS_AMDGCN_DEVICE
   (void)mask;
 #if !PARAS_AMDGCN_WAVE_SIZE
 #error "AMDGCN wavefront size is unavailable"
@@ -194,7 +201,7 @@ PARAS_KERNEL_HD inline T paras_shfl_down_native(std::uint64_t mask, T v,
                                                 int delta) {
 #if defined(__CUDA_ARCH__)
   return __shfl_down_sync(static_cast<unsigned>(mask), v, delta);
-#elif defined(__AMDGCN__)
+#elif PARAS_AMDGCN_DEVICE
   (void)mask;
   return __shfl_down(v, delta);
 #elif defined(__HIP_DEVICE_COMPILE__)
@@ -209,7 +216,7 @@ PARAS_KERNEL_HD inline T paras_shfl_up_native(std::uint64_t mask, T v,
                                               int delta) {
 #if defined(__CUDA_ARCH__)
   return __shfl_up_sync(static_cast<unsigned>(mask), v, delta);
-#elif defined(__AMDGCN__)
+#elif PARAS_AMDGCN_DEVICE
   (void)mask;
   return __shfl_up(v, delta);
 #elif defined(__HIP_DEVICE_COMPILE__)
@@ -223,7 +230,7 @@ template <typename T>
 PARAS_KERNEL_HD inline T paras_shfl_native(std::uint64_t mask, T v, int lane) {
 #if defined(__CUDA_ARCH__)
   return __shfl_sync(static_cast<unsigned>(mask), v, lane);
-#elif defined(__AMDGCN__)
+#elif PARAS_AMDGCN_DEVICE
   (void)mask;
   return __shfl(v, lane);
 #elif defined(__HIP_DEVICE_COMPILE__)
@@ -238,7 +245,7 @@ PARAS_KERNEL_HD inline T paras_shfl_xor_native(std::uint64_t mask, T v,
                                                int lane_mask) {
 #if defined(__CUDA_ARCH__)
   return __shfl_xor_sync(static_cast<unsigned>(mask), v, lane_mask);
-#elif defined(__AMDGCN__)
+#elif PARAS_AMDGCN_DEVICE
   (void)mask;
   return __shfl_xor(v, lane_mask);
 #elif defined(__HIP_DEVICE_COMPILE__)
@@ -298,7 +305,7 @@ inline std::uint64_t paras_active_mask() {
 #elif defined(__HIP_DEVICE_COMPILE__) && defined(__HIP_PLATFORM_NVIDIA__)
   return static_cast<std::uint64_t>(__activemask());
 
-#elif defined(__AMDGCN__)
+#elif PARAS_AMDGCN_DEVICE
 #if !PARAS_AMDGCN_WAVE_SIZE
 #error "AMDGCN wavefront size is unavailable"
 #elif PARAS_AMDGCN_WAVE_SIZE == 32
@@ -334,7 +341,7 @@ inline void paras_syncwarp(std::uint64_t mask = 0xffffffffu) {
   __syncwarp(static_cast<unsigned>(mask));
 #elif defined(__HIP_DEVICE_COMPILE__) && defined(__HIP_PLATFORM_NVIDIA__)
   __syncwarp(static_cast<unsigned>(mask));
-#elif defined(__AMDGCN__)
+#elif PARAS_AMDGCN_DEVICE
   (void)mask;
   __builtin_amdgcn_wave_barrier();
 #else

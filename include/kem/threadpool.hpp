@@ -272,6 +272,16 @@ public:
 
   void wait_and_throw() const { pending_->report_all(); }
 
+  sycl::event ext_oneapi_submit_barrier() {
+    wait();
+    return sycl::event{};
+  }
+  sycl::event ext_oneapi_submit_barrier(const std::vector<sycl::event> &deps) {
+    for (const sycl::event &e : deps)
+      e.wait();
+    return sycl::event{};
+  }
+
   template <typename Func> void execute_1D(const sycl::range<1> &r, Func f);
 
   template <typename Func> void execute_2D(const sycl::range<2> &r, Func f);

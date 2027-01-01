@@ -21,6 +21,11 @@
 #ifndef __PARAS_DEVICE_PRELUDE_HPP__
 #define __PARAS_DEVICE_PRELUDE_HPP__
 
+#if (defined(__CUDA_ARCH__) || defined(__HIP_DEVICE_COMPILE__)) &&             \
+    !defined(__SYCL_DEVICE_ONLY__)
+#define __SYCL_DEVICE_ONLY__ 1
+#endif
+
 #if (defined(__HIP__) || defined(__CUDA__)) && defined(__cplusplus)
 #include <cstddef>
 #if defined(__CUDA__) && !defined(__HIP__) && __clang_major__ >= 21

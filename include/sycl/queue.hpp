@@ -50,6 +50,13 @@ void adopt_gpu_state(std::shared_ptr<queue_gpu_state> &, const Pool &, long) {}
 
 } // namespace detail
 
+namespace detail {
+
+struct paras_barrier_kernel {
+  PARAS_KERNEL_HD void operator()() const {}
+};
+} // namespace detail
+
 class queue {
 public:
   queue() : dev_(::paras_extension::select_device_no_selector()) {}
@@ -131,6 +138,17 @@ public:
 
   bool paras_ordered() const {
     return is_in_order() && !detail::tl_in_host_task;
+  }
+
+  event ext_oneapi_submit_barrier() {
+    return submit(
+        [](handler &h) { h.single_task(detail::paras_barrier_kernel{}); });
+  }
+  event ext_oneapi_submit_barrier(const std::vector<event> &events) {
+    return submit([&](handler &h) {
+      h.depends_on(events);
+      h.single_task(detail::paras_barrier_kernel{});
+    });
   }
 
   template <typename CGF> event submit(CGF cgf) {

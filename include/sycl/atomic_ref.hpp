@@ -253,6 +253,30 @@ PARAS_KERNEL_HD inline bool apply(T *p, T v, T &old) noexcept {
 } // namespace paras_atomic_native
 #endif
 
+#if PARAS_GPU_BACKEND
+namespace paras_atomic_detail {
+class rmw_order_guard {
+  memory_order order_;
+  memory_scope scope_;
+
+public:
+  PARAS_KERNEL_HD rmw_order_guard(memory_order o, memory_scope s) noexcept
+      : order_(o), scope_(s) {
+    if (order_ == memory_order::release || order_ == memory_order::acq_rel ||
+        order_ == memory_order::seq_cst)
+      ::sycl::atomic_fence(memory_order::seq_cst, scope_);
+  }
+  PARAS_KERNEL_HD ~rmw_order_guard() {
+    if (order_ == memory_order::acquire || order_ == memory_order::acq_rel ||
+        order_ == memory_order::seq_cst)
+      ::sycl::atomic_fence(memory_order::seq_cst, scope_);
+  }
+  rmw_order_guard(const rmw_order_guard &) = delete;
+  rmw_order_guard &operator=(const rmw_order_guard &) = delete;
+};
+} // namespace paras_atomic_detail
+#endif
+
 template <typename T, memory_order DefaultOrder = memory_order::relaxed,
           memory_scope DefaultScope = memory_scope::device,
           access::address_space AddressSpace =
@@ -479,9 +503,9 @@ public:
 
   PARAS_KERNEL_HD
   T exchange(T v, memory_order o = default_read_modify_write_order,
-             memory_scope = default_scope) const noexcept {
+             memory_scope scope = default_scope) const noexcept {
 #if PARAS_GPU_BACKEND
-    (void)o;
+    const paras_atomic_detail::rmw_order_guard paras_order(o, scope);
     if constexpr (paras_atomic_native::supported<
                       paras_atomic_native::op::exchange, T>) {
       T old;
@@ -491,20 +515,23 @@ public:
     }
     return cas_loop(v, [] PARAS_KERNEL_HD(T, T b) { return b; });
 #else
+    (void)scope;
     return atomic_ptr()->exchange(v, to_std(o));
 #endif
   }
 
   // two overloads for each compare weak & strong
   PARAS_KERNEL_HD
-  bool compare_exchange_weak(T &expected, T desired, memory_order success,
-                             memory_order failure,
-                             memory_scope = default_scope) const noexcept {
+  bool
+  compare_exchange_weak(T &expected, T desired, memory_order success,
+                        memory_order failure,
+                        memory_scope scope = default_scope) const noexcept {
 #if PARAS_GPU_BACKEND
-    (void)success;
     (void)failure;
+    const paras_atomic_detail::rmw_order_guard paras_order(success, scope);
     return compare_exchange<false>(expected, desired);
 #else
+    (void)scope;
     return atomic_ptr()->compare_exchange_weak(
         expected, desired, to_std(success), to_std(failure));
 #endif
@@ -527,14 +554,16 @@ public:
   }
 
   PARAS_KERNEL_HD
-  bool compare_exchange_strong(T &expected, T desired, memory_order success,
-                               memory_order failure,
-                               memory_scope = default_scope) const noexcept {
+  bool
+  compare_exchange_strong(T &expected, T desired, memory_order success,
+                          memory_order failure,
+                          memory_scope scope = default_scope) const noexcept {
 #if PARAS_GPU_BACKEND
-    (void)success;
     (void)failure;
+    const paras_atomic_detail::rmw_order_guard paras_order(success, scope);
     return compare_exchange<true>(expected, desired);
 #else
+    (void)scope;
     return atomic_ptr()->compare_exchange_strong(
         expected, desired, to_std(success), to_std(failure));
 #endif
@@ -556,8 +585,9 @@ public:
   PARAS_KERNEL_HD
   T fetch_add(difference_type v,
               memory_order o = default_read_modify_write_order,
-              memory_scope = default_scope) const noexcept {
+              memory_scope scope = default_scope) const noexcept {
 #if PARAS_GPU_BACKEND
+    const paras_atomic_detail::rmw_order_guard paras_order(o, scope);
     if constexpr (paras_atomic_native::supported<paras_atomic_native::op::add,
                                                  T>) {
       T old;
@@ -569,6 +599,7 @@ public:
       return static_cast<T>(a + b);
     });
 #else
+    (void)scope;
     const std::memory_order success_order = to_std(o);
     const std::memory_order failure_order = to_std_failure(o);
     T old = atomic_ptr()->load(success_order);
@@ -584,8 +615,9 @@ public:
   PARAS_KERNEL_HD
   T fetch_sub(difference_type v,
               memory_order o = default_read_modify_write_order,
-              memory_scope = default_scope) const noexcept {
+              memory_scope scope = default_scope) const noexcept {
 #if PARAS_GPU_BACKEND
+    const paras_atomic_detail::rmw_order_guard paras_order(o, scope);
     if constexpr (paras_atomic_native::supported<paras_atomic_native::op::sub,
                                                  T>) {
       T old;
@@ -597,6 +629,7 @@ public:
       return static_cast<T>(a - b);
     });
 #else
+    (void)scope;
     const std::memory_order success_order = to_std(o);
     const std::memory_order failure_order = to_std_failure(o);
     T old = atomic_ptr()->load(success_order);
@@ -611,8 +644,9 @@ public:
 
   PARAS_KERNEL_HD
   T fetch_or(T v, memory_order o = default_read_modify_write_order,
-             memory_scope = default_scope) const noexcept {
+             memory_scope scope = default_scope) const noexcept {
 #if PARAS_GPU_BACKEND
+    const paras_atomic_detail::rmw_order_guard paras_order(o, scope);
     if constexpr (paras_atomic_native::supported<
                       paras_atomic_native::op::bit_or, T>) {
       T old;
@@ -623,13 +657,14 @@ public:
     return cas_loop(
         v, [] PARAS_KERNEL_HD(T a, T b) { return static_cast<T>(a | b); });
 #else
+    (void)scope;
     return atomic_ptr()->fetch_or(v, to_std(o));
 #endif
   }
 
   PARAS_KERNEL_HD
   T fetch_xor(T v, memory_order o = default_read_modify_write_order,
-              memory_scope = default_scope) const noexcept {
+              memory_scope scope = default_scope) const noexcept {
 #if PARAS_GPU_BACKEND
     if constexpr (paras_atomic_native::supported<
                       paras_atomic_native::op::bit_xor, T>) {
@@ -641,14 +676,16 @@ public:
     return cas_loop(
         v, [] PARAS_KERNEL_HD(T a, T b) { return static_cast<T>(a ^ b); });
 #else
+    (void)scope;
     return atomic_ptr()->fetch_xor(v, to_std(o));
 #endif
   }
 
   PARAS_KERNEL_HD
   T fetch_and(T v, memory_order o = default_read_modify_write_order,
-              memory_scope = default_scope) const noexcept {
+              memory_scope scope = default_scope) const noexcept {
 #if PARAS_GPU_BACKEND
+    const paras_atomic_detail::rmw_order_guard paras_order(o, scope);
     if constexpr (paras_atomic_native::supported<
                       paras_atomic_native::op::bit_and, T>) {
       T old;
@@ -659,14 +696,16 @@ public:
     return cas_loop(
         v, [] PARAS_KERNEL_HD(T a, T b) { return static_cast<T>(a & b); });
 #else
+    (void)scope;
     return atomic_ptr()->fetch_and(v, to_std(o));
 #endif
   }
 
   PARAS_KERNEL_HD
   T fetch_min(T v, memory_order o = default_read_modify_write_order,
-              memory_scope = default_scope) const noexcept {
+              memory_scope scope = default_scope) const noexcept {
 #if PARAS_GPU_BACKEND
+    const paras_atomic_detail::rmw_order_guard paras_order(o, scope);
     if constexpr (paras_atomic_native::supported<paras_atomic_native::op::min,
                                                  T>) {
       T old;
@@ -676,6 +715,7 @@ public:
     }
     return cas_loop(v, [] PARAS_KERNEL_HD(T a, T b) { return b < a ? b : a; });
 #else
+    (void)scope;
     T old = atomic_ptr()->load(to_std(o));
     while (v < old &&
            !atomic_ptr()->compare_exchange_weak(old, v, to_std(o), to_std(o))) {
@@ -686,8 +726,9 @@ public:
 
   PARAS_KERNEL_HD
   T fetch_max(T v, memory_order o = default_read_modify_write_order,
-              memory_scope = default_scope) const noexcept {
+              memory_scope scope = default_scope) const noexcept {
 #if PARAS_GPU_BACKEND
+    const paras_atomic_detail::rmw_order_guard paras_order(o, scope);
     if constexpr (paras_atomic_native::supported<paras_atomic_native::op::max,
                                                  T>) {
       T old;
@@ -697,6 +738,7 @@ public:
     }
     return cas_loop(v, [] PARAS_KERNEL_HD(T a, T b) { return b > a ? b : a; });
 #else
+    (void)scope;
     T old = atomic_ptr()->load(to_std(o));
     while (v > old &&
            !atomic_ptr()->compare_exchange_weak(old, v, to_std(o), to_std(o))) {

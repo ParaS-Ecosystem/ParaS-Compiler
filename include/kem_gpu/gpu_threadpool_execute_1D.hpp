@@ -60,7 +60,17 @@ void cuda_threadpool::gpu_execute_1D(const sycl::range<1> &r, Func f) {
   paras_cuda_detail::use_device(dev_.get_native_id(),
                                 "cudaSetDevice before 1D kernel");
 
-  constexpr unsigned int threadsPerBlock = 256;
+  unsigned int threadsPerBlock = 256;
+#if PARAS_HIP_BACKEND
+  const auto &blockProps =
+      paras_cuda_detail::device_props(dev_.get_native_id());
+  if (blockProps.multiProcessorCount > 0) {
+    const std::size_t perUnit =
+        n / static_cast<std::size_t>(blockProps.multiProcessorCount);
+    while (threadsPerBlock < 1024 && threadsPerBlock < perUnit)
+      threadsPerBlock *= 2;
+  }
+#endif
   constexpr std::size_t maxBlocks = std::size_t(1) << 22;
   const std::size_t wanted = (n + threadsPerBlock - 1) / threadsPerBlock;
   const unsigned int blocks =

@@ -87,6 +87,11 @@ PARAS_HD_REGION_OPEN
 #include "sub_group.hpp"
 #include "usm.hpp"
 #include "usm_alloc.hpp"
+#include "ext_oneapi.hpp"
+
+#if !defined(__CUDA__) && !defined(__HIP__)
+#include <cassert>
+#endif
 
 #ifdef PARAS_HD_REGION_OWNER_SYCL_HPP
 PARAS_HD_REGION_CLOSE

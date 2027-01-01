@@ -27,9 +27,117 @@
 #include "clang/AST/ExprCXX.h"
 #include "clang/AST/RecursiveASTVisitor.h"
 #include "clang/Basic/SourceManager.h"
+#include "clang/Lex/Lexer.h"
 #include "llvm/ADT/Hashing.h"
 #include "llvm/ADT/StringExtras.h"
+#include "llvm/ADT/STLFunctionalExtras.h"
+#include "llvm/ADT/SmallPtrSet.h"
 #include "llvm/Support/raw_ostream.h"
+
+static bool expansionProduces(clang::FileID expansion,
+                              clang::SourceLocation loc,
+                              const clang::SourceManager &SM) {
+  for (int depth = 0; loc.isMacroID() && depth < 64; ++depth) {
+    if (SM.getFileID(loc) == expansion)
+      return true;
+    loc = SM.getImmediateExpansionRange(loc).getBegin();
+  }
+  return false;
+}
+
+static clang::SourceLocation annotationPoint(clang::SourceLocation begin,
+                                             clang::SourceLocation name,
+                                             const clang::SourceManager &SM,
+                                             const clang::LangOptions &,
+                                             bool &space) {
+  space = false;
+  clang::SourceLocation loc = begin;
+  for (int depth = 0; loc.isValid() && loc.isMacroID(); ++depth) {
+    if (depth >= 64)
+      return {};
+    if (expansionProduces(SM.getFileID(loc), name, SM))
+      return SM.getImmediateSpellingLoc(loc);
+    if (SM.isMacroArgExpansion(loc))
+      return {};
+    loc = SM.getImmediateExpansionRange(loc).getBegin();
+  }
+  return loc;
+}
+
+static void forEachAssignmentOperatorOf(
+    const clang::CXXRecordDecl *record,
+    llvm::function_ref<void(const clang::FunctionDecl *)> fn,
+    llvm::SmallPtrSetImpl<const clang::CXXRecordDecl *> &seen) {
+  if (!record || !record->hasDefinition())
+    return;
+  record = record->getDefinition();
+  if (!seen.insert(record).second)
+    return;
+  auto follow = [&](clang::QualType type) {
+    const clang::Type *t = type.getTypePtrOrNull();
+    if (!t)
+      return;
+    const clang::CXXRecordDecl *rd =
+        t->getBaseElementTypeUnsafe()->getAsCXXRecordDecl();
+    if (!rd || !rd->hasDefinition())
+      return;
+    rd = rd->getDefinition();
+    for (const clang::CXXMethodDecl *m : rd->methods()) {
+      if (!(m->isCopyAssignmentOperator() || m->isMoveAssignmentOperator()) ||
+          m->isDeleted() || !m->isUserProvided())
+        continue;
+      if (m->hasBody())
+        fn(m);
+      else if (const clang::FunctionDecl *pattern =
+                   m->getTemplateInstantiationPattern())
+        fn(pattern);
+    }
+
+    forEachAssignmentOperatorOf(rd, fn, seen);
+  };
+  for (const clang::CXXBaseSpecifier &base : record->bases())
+    follow(base.getType());
+  for (const clang::FieldDecl *field : record->fields())
+    follow(field->getType());
+}
+
+static void forEachExplicitInstantiation(
+    const clang::FunctionDecl *FD,
+    llvm::function_ref<void(const clang::FunctionDecl *)> fn) {
+  const clang::FunctionDecl *pattern = FD->getTemplateInstantiationPattern();
+  if (!pattern)
+    return;
+  pattern = pattern->getCanonicalDecl();
+  if (const auto *method = llvm::dyn_cast<clang::CXXMethodDecl>(FD)) {
+    const auto *spec = llvm::dyn_cast<clang::ClassTemplateSpecializationDecl>(
+        method->getParent());
+    if (!spec)
+      return;
+    const clang::ClassTemplateDecl *CTD = spec->getSpecializedTemplate();
+    if (!CTD)
+      return;
+    for (const clang::ClassTemplateSpecializationDecl *other :
+         CTD->specializations()) {
+      if (other == spec || other->getSpecializationKind() !=
+                               clang::TSK_ExplicitInstantiationDefinition)
+        continue;
+      for (const clang::Decl *member : other->decls()) {
+        const auto *M = llvm::dyn_cast<clang::FunctionDecl>(member);
+        if (!M)
+          continue;
+        const clang::FunctionDecl *mp = M->getTemplateInstantiationPattern();
+        if (mp && mp->getCanonicalDecl() == pattern)
+          fn(M);
+      }
+    }
+    return;
+  }
+  if (const clang::FunctionTemplateDecl *FTD = FD->getPrimaryTemplate())
+    for (const clang::FunctionDecl *other : FTD->specializations())
+      if (other != FD && other->getTemplateSpecializationKind() ==
+                             clang::TSK_ExplicitInstantiationDefinition)
+        fn(other);
+}
 
 const clang::FunctionDecl *
 ParaSDeviceCallGraph::normalize(const clang::FunctionDecl *FD) const {
@@ -73,6 +181,16 @@ void ParaSDeviceCallGraph::enqueue(const clang::FunctionDecl *FD) {
   FD = normalize(FD);
   if (!FD)
     return;
+  if (const auto *ctor = llvm::dyn_cast<clang::CXXConstructorDecl>(FD))
+    if (ctor->isInheritingConstructor()) {
+      if (const clang::CXXConstructorDecl *base =
+              ctor->getInheritedConstructor().getConstructor())
+        enqueue(base);
+      llvm::SmallPtrSet<const clang::CXXRecordDecl *, 16> seen;
+      forEachAssignmentOperatorOf(
+          ctor->getParent(),
+          [this](const clang::FunctionDecl *op) { enqueue(op); }, seen);
+    }
 
   if (visited.insert(FD).second)
     workList.push_back(FD);
@@ -193,7 +311,12 @@ void ParaSDeviceCallGraph::annotate(const clang::FunctionDecl *FD,
           redecl->hasAttr<clang::CUDAGlobalAttr>())
         continue;
 
-      clang::SourceLocation loc = SM.getSpellingLoc(redecl->getInnerLocStart());
+      if (redecl->isImplicit())
+        continue;
+      bool space = false;
+      clang::SourceLocation loc =
+          annotationPoint(redecl->getInnerLocStart(), redecl->getLocation(), SM,
+                          context.getLangOpts(), space);
       if (loc.isInvalid() || loc.isMacroID())
         continue;
       {
@@ -225,14 +348,17 @@ void ParaSDeviceCallGraph::annotate(const clang::FunctionDecl *FD,
         clang::SourceLocation nameLoc =
             SM.getSpellingLoc(redecl->getLocation());
         if (nameLoc.isValid() && !nameLoc.isMacroID() &&
-            SM.getFileID(nameLoc) == SM.getFileID(loc) &&
-            rewriter.getRewrittenText(
-                        clang::CharSourceRange::getTokenRange(loc, nameLoc))
-                    .find("__device__") != std::string::npos)
-          continue;
+            SM.getFileID(nameLoc) == SM.getFileID(loc)) {
+          std::string prefix = rewriter.getRewrittenText(
+              clang::CharSourceRange::getTokenRange(loc, nameLoc));
+          prefix = prefix.substr(0, prefix.find_first_of(";{}"));
+          if (prefix.find("__device__") != std::string::npos)
+            continue;
+        }
       }
 
-      if (rewriter.InsertTextBefore(loc, "__host__ __device__ ")) {
+      if (rewriter.InsertTextBefore(loc, space ? " __host__ __device__ "
+                                               : "__host__ __device__ ")) {
         llvm::errs() << "[ParaS] failed to mark device-callable redeclaration: "
                      << redecl->getQualifiedNameAsString() << "\n";
         continue;
@@ -280,6 +406,8 @@ void ParaSDeviceCallGraph::process(const clang::FunctionDecl *FD,
     return;
 
   annotate(definition, context);
+  forEachExplicitInstantiation(
+      definition, [this](const clang::FunctionDecl *other) { enqueue(other); });
 
   class CalleeVisitor : public clang::RecursiveASTVisitor<CalleeVisitor> {
     ParaSDeviceCallGraph &graph;
@@ -371,7 +499,9 @@ void ParaSDeviceCallGraph::process(const clang::FunctionDecl *FD,
         continue;
       }
 
-    clang::SourceLocation loc = SM.getSpellingLoc(VD->getBeginLoc());
+    bool space = false;
+    clang::SourceLocation loc = annotationPoint(
+        VD->getBeginLoc(), VD->getLocation(), SM, context.getLangOpts(), space);
     if (loc.isInvalid() || loc.isMacroID() || SM.isInSystemHeader(loc) ||
         SM.isInExternCSystemHeader(loc))
       continue;
@@ -387,7 +517,8 @@ void ParaSDeviceCallGraph::process(const clang::FunctionDecl *FD,
     if (rewrittenPrefix.find("__device__") != std::string::npos)
       continue;
 
-    if (rewriter.InsertTextBefore(loc, "__device__ ")) {
+    if (rewriter.InsertTextBefore(loc,
+                                  space ? " __device__ " : "__device__ ")) {
       llvm::errs()
           << "[ParaS] failed to mark static constexpr device variable: "
           << VD->getQualifiedNameAsString() << "\n";
